@@ -61,7 +61,7 @@ body.capture .head, body.capture .panel, body.capture .views{display:none}
   <h2>Parts</h2>
   <div id="parts"></div>
   <div class="row"><label for="ex">Explode</label><input id="ex" type="range" min="0" max="1" step="0.01" value="0"></div>
-  <div class="row"><button class="toggle" id="led" aria-pressed="true">LED ring</button><button class="toggle" id="sax" aria-pressed="true">EMEO + S-bow</button></div>
+  <div class="row"><button class="toggle" id="led" aria-pressed="true">LED ring</button><button class="toggle" id="sax" aria-pressed="true">EMEO + S-bow</button><button class="toggle" id="hull" aria-pressed="false" hidden>Video hull</button></div>
   <p class="note">Switches, jacks and the MIDI socket are drawn as simple stand-ins. The electronics inside follow in the next version.</p>
 </aside>
 <nav class="views" aria-label="Camera views">
@@ -121,9 +121,14 @@ const tube = new THREE.Mesh(new THREE.CylinderGeometry(25.5, 28, 470, 64), brass
   const pearl = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.5, 2, 24), white); pearl.rotation.x = Math.PI/2; pearl.position.set(0, y, 32.2); emeo.add(pearl);
 });
 const rec = new THREE.Mesh(new THREE.CylinderGeometry(9, 12, 20, 32), brass); rec.position.set(0, 465, 0); emeo.add(rec);
-// video-reconstructed EMEO envelope (build/emeo_scan/emeo_hull.stl, confidence "video") replaces the stand-in when present
-if(D.meshes.EMEO){ emeo.visible = false;
-  addMesh('EMEO', new THREE.MeshStandardMaterial({color:0xc19a4b, roughness:0.4, metalness:0.6, transparent:true, opacity:0.55})); }
+// EMEO from the promo video (tools/emeo_from_video, confidence "video"): the primitive look-alike (brass / pearl /
+// black meshes) replaces the stand-in; the conservative visual hull is a ghost behind the "Video hull" toggle.
+const pearlM = new THREE.MeshStandardMaterial({color:0xf2efe8, roughness:0.35, metalness:0.05});
+const emeoKeys = [['EMEO_B', brass], ['EMEO_P', pearlM], ['EMEO_K', blackM]].filter(([k])=>D.meshes[k]);
+if(emeoKeys.length){ emeo.visible = false; const g = new THREE.Group(); scene.add(g); groups.EMEO = g;
+  emeoKeys.forEach(([k, mat])=>{ g.add(new THREE.Mesh(geo(D.meshes[k]), mat)); }); }
+if(D.meshes.EMEO_H){ addMesh('EMEO_H', new THREE.MeshStandardMaterial({color:0xc19a4b, roughness:0.4, metalness:0.6, transparent:true, opacity:0.35, depthWrite:false}));
+  if(groups.EMEO){ groups.EMEO_H.visible = false; } else { emeo.visible = false; groups.EMEO = groups.EMEO_H; delete groups.EMEO_H; } }
 
 // hardware stand-ins on the pads
 const hwGroup = new THREE.Group(); groups['B'].add(hwGroup);
@@ -169,6 +174,10 @@ const saxBtn = document.getElementById('sax'); let saxOn = true;
 // EMEO = video hull when present, else the brass stand-in; S-bow rides along
 function setSax(on){ if(groups.EMEO) groups.EMEO.visible = on; else emeo.visible = on; groups.S.visible = on; }
 saxBtn.addEventListener('click', ()=>{ saxOn=!saxOn; saxBtn.setAttribute('aria-pressed', saxOn); setSax(saxOn); });
+// conservative clearance envelope (video hull), off by default when the look-alike is shown
+const hullBtn = document.getElementById('hull'); let hullOn = false;
+if(groups.EMEO_H){ hullBtn.hidden = false;
+  hullBtn.addEventListener('click', ()=>{ hullOn=!hullOn; hullBtn.setAttribute('aria-pressed', hullOn); groups.EMEO_H.visible = hullOn; }); }
 
 // explode
 const ex = document.getElementById('ex');

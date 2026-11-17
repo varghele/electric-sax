@@ -108,3 +108,23 @@ black losses; black is excluded by `use` anyway). A dark region left of the bott
 Bottom/OD-100 ratio measured 1.21 vs 1.13 expected. At 0.297 mm/px the body would be 531 mm
 long, longer than the 500 mm product length – so either the derived ODs or the px diameters
 (the bottom ring may not be what the clamp grips) are off. Replace with a caliper reading.
+
+## Simplified look-alike model (`primitives.py`, `emeo_model.py`)
+
+The visual hull fills every gap between keys. `emeo_model.py` instead builds the EMEO from primitives (lathe body,
+discs for cups and pearl touches, rods, posts, boxes, strap ring), driven only by `cad/components/emeo_model.yaml`
+(one entry per feature: position in the tube frame, size, `confidence` video/assumed/measured, `method` with the
+frames and pixels used). Replace entries with caliper values (`confidence: measured`, not rescaled).
+
+```bash
+python -m tools.emeo_from_video.primitives tracks     # KLT point cloud (3D fit per track) -> build/emeo_scan/simple/
+python -m tools.emeo_from_video.emeo_model --validate # -> build/emeo_scan/emeo_simple{,_brass,_pearl,_black}.stl,
+                                                      #    emeo_simple_report.json, diag/simple_vs_frame_*.png
+python -m tools.emeo_from_video.emeo_model --scale length   # body = 483.5 mm (Nerd-Sniped) instead of 0.2968 mm/px
+```
+
+Measuring helpers in `primitives.py`: `triangulate([(frame, u, v), ...])` (same point clicked in >= 2 gold frames
+-> s, theta, r with the calib camera), `fit_rod(...)` (line through KLT points), `strip(...)`/`grid(...)` (frame crops
+with a pixel grid), `emeo_model.overlay(...)` (model blended onto frames). `scale.active` in the yaml switches all
+non-caliper lengths with one factor. The fit check keeps the hull (`emeo_mk1`) as the clearance body; the simple model
+(`emeo_mk1_simple`) is info only and is what the viewer shows (hull behind the "Video hull" toggle).

@@ -65,6 +65,15 @@ parts:
         default - that mapping is unverified. Hull: conservative except thin rods (k=3, 0.3 mm voxels);
         reprojection IoU mean 0.963 over 110 views.
 
+  emeo_mk1_simple:
+    name: EMEO MK1 simplified primitive model (look-alike, info only)
+    confidence: video
+    source: >
+      tools/emeo_from_video/emeo_model.py from components/emeo_model.yaml (turned body + cups, pearls, rods,
+      posts, boxes measured in the promo spin video; per-entry confidence there). Not conservative: thin parts
+      and the body radius at s 17-200 mm are uncertain, so the clearance check keeps emeo_mk1 (the hull).
+    proxy: {kind: mesh, path: build/emeo_scan/emeo_simple.stl, confidence: video}
+
   s_bow_v3:
     name: S-bow (own design, printed)
     dims: {tenon_od: 14.0, bore: 10.0, tenon_length: 13.0, arm_bore: 11.0, mouthpiece_end_od: 16.0}

@@ -46,9 +46,18 @@ def build_viewer(build_dir: Path, out_html: Path):
     sb = trimesh.load(HERE / 'vendor' / 's-bow' / 's_bow_v3.3mf', force='mesh')
     sb.apply_translation([0, 482.6, 0]); meshes['S'] = _pack(sb, 10000)
     # optional: EMEO envelope reconstructed from the promo video (tools/emeo_from_video), global frame
+    # EMEO references (tools/emeo_from_video, global frame): the primitive look-alike (emeo_simple*.stl, split by
+    # material) is shown as the EMEO; the conservative video hull stays available as a ghost toggle.
     from .components import reference_meshes
     for rid, part, m in reference_meshes():
-        meshes['EMEO'] = _pack(m, 60000)
+        if part == 'emeo_mk1_simple':
+            d = HERE / 'build' / 'emeo_scan'
+            for key, name in (('EMEO_B', 'brass'), ('EMEO_P', 'pearl'), ('EMEO_K', 'black')):
+                f = d / f'emeo_simple_{name}.stl'
+                if f.exists():
+                    meshes[key] = _pack(trimesh.load(f))
+        else:
+            meshes['EMEO_H'] = _pack(m, 30000)
     # LED ring glow just in front of the cover skin
     ring = trimesh.creation.annulus(r_min=17, r_max=22, height=0.4, sections=64)
     Tr = np.eye(4); Tr[:3, 0] = Ne; Tr[:3, 1] = Be; Tr[:3, 2] = te; Tr[:3, 3] = pe + te * (P['rim_plate'] + 0.35)

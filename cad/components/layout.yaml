@@ -25,3 +25,4 @@ internal: []
 
 reference:
   - {id: emeo_video, part: emeo_mk1}   # build/emeo_scan/emeo_hull.stl from tools/emeo_from_video (confidence: video)
+  - {id: emeo_simple, part: emeo_mk1_simple}   # build/emeo_scan/emeo_simple.stl (emeo_model.py), look-alike, info only
