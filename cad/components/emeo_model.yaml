@@ -1,33 +1,71 @@
 # EMEO MK1 – simplified model from primitives. tools/emeo_from_video/emeo_model.py builds the mesh from this file
-# and nothing else:   cd cad && python -m tools.emeo_from_video.emeo_model --validate
+# and nothing else:   cd cad && python -m tools.emeo_from_video.emeo_model --validate [--sources]
+# Hand measurements come in through the measuring kit (tools/emeo_from_video/measure_kit.py, README there):
+#   print sheet -> measure -> fill sheet.csv -> `measure_kit import sheet.csv` (dry-run diff) -> `--write` -> rebuild.
 #
-# Frame (tube frame, primitives.py): s = mm along the tube axis from the bottom face of the bottom ring; theta = calib
-# angle (deg) at which the point faces the camera (0 = player side / thumb rest, pearls ~235); r = mm from the tube axis.
-# Disc: (s, theta, r) = centre of the OUTER face, d diameter, h thickness, normal radial turned by `tilt` (deg, toward
-# +theta) and `tilt_s` (toward +s); `under` = brass cylinders stacked below [d, h]; `stem` = chimney/arm down to the tube.
-# Rod: ends (s0, theta0, r0) -> (s1, theta1, r1), d. Post: radial from inside the tube to r, d, ball. Box: centre,
-# size [along s, tangential, radial], tilt/rot. Ring: wire ring (d, wire w) in the axial-radial plane. Lathe: [s, r].
+# FRAME (tube frame, primitives.py): s = mm along the tube axis from the bottom face of the metal ring (the plane that
+# touches the metal ring from below; the black cap boss sticks out below s = 0); theta = calib angle (deg) at which the
+# point faces the camera (0 = player side, thumb rest ~22, pearls ~235); increasing theta = counterclockwise seen from
+# the bottom end; r = mm from the tube axis. theta_reference: the real-instrument zero for hand-measured angles.
 #
-# confidence: video = measured in the promo spin video (clearance-grade, ~+-1-2 mm); assumed = guessed / by analogy /
-# interpolated; measured = caliper (owner). Replace an entry by caliper values and set confidence: measured – those
-# lengths are then taken as-is and NOT rescaled. method says how each number was obtained (frames + pixel coords).
+# VALUES (schema version 2): a number is either plain (its source is the entry's `confidence`: video | assumed |
+# measured) or {measured: x, video: y, assumed: z} (+ optional raw:/note: describing the reading). The builder takes
+# measured, else video, else assumed – element by element for lists (null = not given) – and reports per feature
+# which one it used (emeo_model --sources). `measured_on: YYYY-MM-DD` is set by the importer.
+#   video    = measured in the promo spin video (clearance-grade, s/theta ~+-1 mm, r and sizes weaker)
+#   assumed  = guessed / by analogy / interpolated
+#   measured = caliper / ruler / strip reading by the owner (taken as-is, NOT rescaled)
 #
-# SCALE: every length below is mm at scale.reference_mm_per_px. The builder multiplies all non-`measured` lengths by
+# ENTRIES
+#   posts:     id, rod (the rod it carries), s, theta, r (axis) or standoff (= top of the post above the tube surface,
+#              caliper depth rod), d (shaft), ball (top diameter, 0 = none). R1: a post with no own theta/r sits on its
+#              rod's video line at its s, so usually only s is measured.
+#   rod:       between: [post, post] (the rod runs through their axis points), line: video rod ends [[s, theta, r] x2]
+#              (KLT fit), optional ends: [s_low, s_high] (measured tips), d, standoff (R2: top of the rod above the
+#              tube, constant along the rod -> r_axis(s) = r_tube(s) + standoff - d/2). Legacy free form (s0, theta0,
+#              r0, s1, theta1, r1, posts: [s] | auto) still builds.
+#   disc:      cup / pearl touch: (s, theta, r | standoff) = centre of the OUTER face, d, h thickness, normal radial
+#              turned by tilt (deg, toward +theta) and tilt_s (toward +s); under = brass cylinders [d, h] below it;
+#              stem = chimney down to the tube. Optional outline (below) replaces the circle.
+#   box:       centre (s, theta, r | standoff = top above the tube), size [along s, tangential, radial], tilt/rot.
+#   outline:   (disc, box) optional 2D polygon [[x, y], ...] in mm or outline_file: (csv x,y, path from cad/), x toward
+#              the neck (+s), y toward +theta, seen from outside; extruded inward by h (disc) / size[2] (box); then
+#              (s, theta, r) is the point of the outer face where the outline's (0, 0) lies; rot = in-plane rotation.
+#   arm:       from / points / to; each point {ref: feature, ds, dtheta, dr (or absolute r)} or {s, theta, r | standoff};
+#              d = cross-section (R5: arms follow the features they join).
+#   ring:      wire ring (strap ring) centre (s, theta, r | standoff = top of the ring above the tube), d, wire w.
+#   lathe:     [s, r] profile (bottom cap).
+#   shared:    one measured value of `field` for every member without its own measured value (R3 one cup height /
+#              diameter per stack, R4 pearl sizes, R5 arm section, R6 rod / post / ball stock). members: ids or kind:<kind>.
+#   circumference_at_s: body stations (R7). Measured circumference (paper strip) or od (caliper) at s corrects the
+#              body profile there (use_for_profile); the profile shape between stations is kept. Also used to convert
+#              strip arcs to angles. st_H is the printed fit-test collar H (only for the theta0 arcs).
+#   misc_measured: readings that do not drive geometry yet (USB-C, drain, cap boss, weight, fit test ...).
+#   priority:  1 = must measure, 2 = useful, 3 = only for completeness (measuring-kit review, 17 Nov 2026).
+#
+# SCALE: every non-measured length below is mm at scale.reference_mm_per_px. The builder multiplies those by
 # k = active mm_per_px / reference, so `scale.active` alone switches the whole model:
 #   diameter: 0.2968 mm/px (bottom ring Ø57 = 192 px, Nerd-Sniped socket pocket) -> body 521.5 mm (bottom face -> socket rim in this profile; recon_report 523.3 incl. rim haze)
 #   length:   body (bottom face -> socket top) = 483.5 mm as Nerd-Sniped's assembly implies (socket top at y 482.5
 #             with the bottom at y -1) -> 0.2752 mm/px, k 0.927; then the bottom ring is Ø51.9 and would rattle in
-#             his Ø57 pocket. The two scales DISAGREE by 7.3 %; the owner's caliper reading decides (set
-#             caliper.body_length_mm and active: caliper).
+#             his Ø57 pocket. The two scales DISAGREE by 7.3 %; the owner's caliper reading decides (the importer
+#             writes scale.variants.caliper.body_length_mm; then set active: caliper). Measure that FIRST: measured
+#             values are not rescaled, video values are.
+version: 2
 scale:
   active: diameter
   reference_mm_per_px: 0.2968
   body_length_ref_mm: 521.5
-  variants:
-    diameter: {mm_per_px: 0.2968}
-    length: {body_length_mm: 483.5}
-    caliper: {body_length_mm: null}
-frame: {y_bottom: -1.0, key_ref_angle_deg: 235.0, key_side_phi_deg: 270.0}
+  variants: {diameter: {mm_per_px: 0.2968}, length: {body_length_mm: 483.5}, caliper: {body_length_mm: null}}
+frame:
+  y_bottom: -1.0
+  key_ref_angle_deg: 235.0
+  key_side_phi_deg: 270.0
+theta_reference:
+  feature: thumb_rest_screw
+  theta_calib: {video: 22.0}
+  where: centre of the thumb-rest screw head; its line along the tube (generatrix) is theta_meas = 0
+  positive: counterclockwise seen from the bottom end looking up the axis = from the thumb rest toward the low-key guard rod (rod_guard_low, ~+86 deg), away from the upper cups ua/ub (~-45 deg)
 body:
   material: brass
   profile:
@@ -53,396 +91,1050 @@ body:
   - {s: 512, r: 14.3, confidence: video, method: 'neck socket receiver, bare in many views: ceiling = limb (r 12.9-14.8)'}
   - {s: 520.5, r: 14.7, confidence: video, method: 'neck socket receiver, bare in many views: ceiling = limb (r 12.9-14.8)'}
   - {s: 521.5, r: 13.0, confidence: video, method: 'neck socket receiver, bare in many views: ceiling = limb (r 12.9-14.8)'}
+circumference_at_s:
+- id: st_ring
+  s: 12.0
+  od: {video: 56.0}
+  circumference: {video: 175.9}
+  priority: 1
+  use_for_profile: true
+  measured_on: null
+  note: bottom metal ring, max OD (3 angles)
+- id: st_step
+  s: 20.0
+  od: {assumed: 42.4}
+  circumference: {assumed: 133.1}
+  priority: 1
+  use_for_profile: true
+  measured_on: null
+  note: tube just above the ring step
+- id: st_120
+  s: 120.0
+  od: {assumed: 40.5}
+  circumference: {assumed: 127.1}
+  priority: 1
+  use_for_profile: true
+  measured_on: null
+  note: bare tube at s 110-130 (write the s you used)
+- id: st_220
+  s: 220.0
+  od: {assumed: 37.3}
+  circumference: {assumed: 117.3}
+  priority: 1
+  use_for_profile: true
+  measured_on: null
+  note: bare tube at s ~220 (write the s you used)
+- id: st_330
+  s: 330.0
+  od: {video: 32.6}
+  circumference: {video: 102.4}
+  priority: 2
+  use_for_profile: true
+  measured_on: null
+  note: bare tube at s ~330
+- id: st_socket
+  s: 495.0
+  od: {video: 26.9}
+  circumference: {video: 84.4}
+  priority: 2
+  use_for_profile: true
+  measured_on: null
+  note: neck socket receiver, s ~495
+- id: st_H
+  s: 10.0
+  od: {measured: null}
+  circumference: {measured: null}
+  priority: 1
+  use_for_profile: false
+  measured_on: null
+  note: 'outer surface of the printed collar fit test H seated on the EMEO: carries the pen marks for the theta0 arcs (S2)'
+shared:
+- id: std_rh
+  field: standoff
+  members: [cup_rh1, cup_rh2, cup_rh3, cup_rh4]
+  value: {measured: null}
+  priority: 1
+  note: 'R3: one cup height for the RH stack (measured at cup_rh1)'
+- id: d_rh_small
+  field: d
+  members: [cup_rh2, cup_rh3, cup_rh4]
+  value: {measured: null}
+  priority: 2
+  note: 'R3: the smaller RH cups (cup_rh1 is larger, own reading)'
+- id: std_low
+  field: standoff
+  members: [cup_low1, cup_low2, cup_low3]
+  value: {measured: null}
+  priority: 1
+  note: 'R3: one cup height for the low row'
+- id: d_low
+  field: d
+  members: [cup_low1, cup_low2, cup_low3]
+  value: {measured: null}
+  priority: 1
+  note: 'R3: one cup diameter for the low row'
+- id: std_lh
+  field: standoff
+  members: [cup_lh1, cup_lh2, cup_lh3, cup_lh4]
+  value: {measured: null}
+  priority: 3
+  note: 'R3: one cup height for the LH stack'
+- id: d_lh
+  field: d
+  members: [cup_lh1, cup_lh2, cup_lh3, cup_lh4]
+  value: {measured: null}
+  priority: 3
+  note: 'R3: one cup diameter for the LH stack (cup_lh3 is drawn smaller by analogy; give it its own d if it differs)'
+- id: std_palm
+  field: standoff
+  members: [cup_ua, cup_ub, cup_uc]
+  value: {measured: null}
+  priority: 3
+  note: 'R3: one cup height for the upper cups ua/ub/uc (their diameters are graded: own readings)'
+- id: d_pearl_big
+  field: d
+  members: [pearl_rh1, pearl_rh2, pearl_rh3, pearl_lh1, pearl_lh2, pearl_lh4]
+  value: {measured: null}
+  priority: 1
+  note: 'R4: the large pearl touches'
+- id: d_pearl_small
+  field: d
+  members: [pearl_lh3]
+  value: {measured: null}
+  priority: 3
+  note: 'R4: the small pearl touch'
+- id: std_pearl_lh
+  field: standoff
+  members: [pearl_lh1, pearl_lh2, pearl_lh3, pearl_lh4]
+  value: {measured: null}
+  priority: 3
+  note: one height for the four LH pearl touches
+- id: d_rod
+  field: d
+  members: ['kind:rod']
+  value: {measured: null}
+  priority: 2
+  note: 'R6: rod stock diameter'
+- id: d_post
+  field: d
+  members: [p_a1, p_a2, p_gl1, p_gl2, p_gl3, p_tl1, p_tl2, p_tl3, p_tl4, p_ts1, p_ts2, p_e1_1, p_e1_2, p_e2_1, p_e2_2, p_lu1, p_lu2, p_b1, p_b2, p_b3, p_c1, p_c2, p_c3]
+  value: {measured: null}
+  priority: 2
+  note: 'R6: post diameter (shaft)'
+- id: d_ball
+  field: ball
+  members: [p_a1, p_a2, p_gl1, p_gl2, p_gl3, p_tl1, p_tl2, p_tl3, p_tl4, p_ts1, p_ts2, p_e1_1, p_e1_2, p_e2_1, p_e2_2, p_lu1, p_lu2, p_b1, p_b2, p_b3, p_c1, p_c2, p_c3]
+  value: {measured: null}
+  priority: 2
+  note: 'R6: post top (ball/barrel) diameter'
+- id: d_arm
+  field: d
+  members: ['kind:arm']
+  value: {measured: null}
+  priority: 2
+  note: 'R5: one cross-section for all key arms'
+misc_measured: {}
+posts:
+- id: p_a1
+  rod: rod_a
+  kind: post
+  s: {assumed: 80.0}
+  theta: {measured: null}
+  standoff: {measured: null}
+  d: {assumed: 3.5}
+  ball: {assumed: 5.25}
+  priority: 1
+  confidence: 'assumed (s), video (theta, r: on the rod line, R1)'
+  measured_on: null
+  method: 'post position assumed (listed s); theta/r from the rod line at s (video: theta 171.5, axis r 39.5, top 21.5 above the v1 tube)'
+- id: p_a2
+  rod: rod_a
+  kind: post
+  s: {assumed: 200.0}
+  theta: {measured: null}
+  standoff: {measured: null}
+  d: {assumed: 3.5}
+  ball: {assumed: 5.25}
+  priority: 1
+  confidence: 'assumed (s), video (theta, r: on the rod line, R1)'
+  measured_on: null
+  method: 'post position assumed (listed s); theta/r from the rod line at s (video: theta 170.1, axis r 37.3, top 20.6 above the v1 tube)'
+- id: p_gl1
+  rod: rod_guard_low
+  kind: post
+  s: {assumed: 36.0}
+  theta: {measured: null}
+  standoff: {measured: null}
+  d: {assumed: 3.5}
+  ball: {assumed: 5.25}
+  priority: 1
+  confidence: 'assumed (s), video (theta, r: on the rod line, R1)'
+  measured_on: null
+  method: 'post position assumed (listed s); theta/r from the rod line at s (video: theta 107.8, axis r 46.5, top 28.1 above the v1 tube)'
+- id: p_gl2
+  rod: rod_guard_low
+  kind: post
+  s: {assumed: 100.0}
+  theta: {measured: null}
+  standoff: {measured: null}
+  d: {assumed: 3.5}
+  ball: {assumed: 5.25}
+  priority: 1
+  confidence: 'assumed (s), video (theta, r: on the rod line, R1)'
+  measured_on: null
+  method: 'post position assumed (listed s); theta/r from the rod line at s (video: theta 108.2, axis r 44.1, top 26.3 above the v1 tube)'
+- id: p_gl3
+  rod: rod_guard_low
+  kind: post
+  s: {assumed: 170.0}
+  theta: {measured: null}
+  standoff: {measured: null}
+  d: {assumed: 3.5}
+  ball: {assumed: 5.25}
+  priority: 1
+  confidence: 'assumed (s), video (theta, r: on the rod line, R1)'
+  measured_on: null
+  method: 'post position assumed (listed s); theta/r from the rod line at s (video: theta 108.7, axis r 41.4, top 24.3 above the v1 tube)'
+- id: p_tl1
+  rod: rod_top_long
+  kind: post
+  s: {assumed: 210.0}
+  theta: {measured: null}
+  standoff: {measured: null}
+  d: {assumed: 3.5}
+  ball: {assumed: 5.25}
+  priority: 3
+  confidence: 'assumed (s), video (theta, r: on the rod line, R1)'
+  measured_on: null
+  method: 'post position assumed (listed s); theta/r from the rod line at s (video: theta 258.6, axis r 35.8, top 19.4 above the v1 tube)'
+- id: p_tl2
+  rod: rod_top_long
+  kind: post
+  s: {assumed: 300.0}
+  theta: {measured: null}
+  standoff: {measured: null}
+  d: {assumed: 3.5}
+  ball: {assumed: 5.25}
+  priority: 3
+  confidence: 'assumed (s), video (theta, r: on the rod line, R1)'
+  measured_on: null
+  method: 'post position assumed (listed s); theta/r from the rod line at s (video: theta 258.1, axis r 35.8, top 20.6 above the v1 tube)'
+- id: p_tl3
+  rod: rod_top_long
+  kind: post
+  s: {assumed: 400.0}
+  theta: {measured: null}
+  standoff: {measured: null}
+  d: {assumed: 3.5}
+  ball: {assumed: 5.25}
+  priority: 3
+  confidence: 'assumed (s), video (theta, r: on the rod line, R1)'
+  measured_on: null
+  method: 'post position assumed (listed s); theta/r from the rod line at s (video: theta 257.5, axis r 35.7, top 23.2 above the v1 tube)'
+- id: p_tl4
+  rod: rod_top_long
+  kind: post
+  s: {assumed: 478.0}
+  theta: {measured: null}
+  standoff: {measured: null}
+  d: {assumed: 3.5}
+  ball: {assumed: 5.25}
+  priority: 3
+  confidence: 'assumed (s), video (theta, r: on the rod line, R1)'
+  measured_on: null
+  method: 'post position assumed (listed s); theta/r from the rod line at s (video: theta 257.1, axis r 35.7, top 25.2 above the v1 tube)'
+- id: p_ts1
+  rod: rod_top_short
+  kind: post
+  s: {assumed: 255.1}
+  theta: {measured: null}
+  standoff: {measured: null}
+  d: {assumed: 3.5}
+  ball: {assumed: 5.25}
+  priority: 3
+  confidence: 'assumed (s), video (theta, r: on the rod line, R1)'
+  measured_on: null
+  method: 'post position assumed (auto: rod end +-3 mm / mid-span); theta/r from the rod line at s (video: theta 259.7, axis r 43.1, top 27.4 above the v1 tube)'
+- id: p_ts2
+  rod: rod_top_short
+  kind: post
+  s: {assumed: 317.5}
+  theta: {measured: null}
+  standoff: {measured: null}
+  d: {assumed: 3.5}
+  ball: {assumed: 5.25}
+  priority: 3
+  confidence: 'assumed (s), video (theta, r: on the rod line, R1)'
+  measured_on: null
+  method: 'post position assumed (auto: rod end +-3 mm / mid-span); theta/r from the rod line at s (video: theta 258.8, axis r 42.2, top 27.9 above the v1 tube)'
+- id: p_e1_1
+  rod: rod_e1
+  kind: post
+  s: {assumed: 142.6}
+  theta: {measured: null}
+  standoff: {measured: null}
+  d: {assumed: 3.5}
+  ball: {assumed: 5.25}
+  priority: 2
+  confidence: 'assumed (s), video (theta, r: on the rod line, R1)'
+  measured_on: null
+  method: 'post position assumed (auto: rod end +-3 mm / mid-span); theta/r from the rod line at s (video: theta 323.4, axis r 39.4, top 22.0 above the v1 tube)'
+- id: p_e1_2
+  rod: rod_e1
+  kind: post
+  s: {assumed: 186.3}
+  theta: {measured: null}
+  standoff: {measured: null}
+  d: {assumed: 3.5}
+  ball: {assumed: 5.25}
+  priority: 2
+  confidence: 'assumed (s), video (theta, r: on the rod line, R1)'
+  measured_on: null
+  method: 'post position assumed (auto: rod end +-3 mm / mid-span); theta/r from the rod line at s (video: theta 323.0, axis r 37.4, top 20.4 above the v1 tube)'
+- id: p_e2_1
+  rod: rod_e2
+  kind: post
+  s: {assumed: 205.3}
+  theta: {measured: null}
+  standoff: {measured: null}
+  d: {assumed: 3.5}
+  ball: {assumed: 5.25}
+  priority: 2
+  confidence: 'assumed (s), video (theta, r: on the rod line, R1)'
+  measured_on: null
+  method: 'post position assumed (auto: rod end +-3 mm / mid-span); theta/r from the rod line at s (video: theta 316.9, axis r 44.9, top 28.4 above the v1 tube)'
+- id: p_e2_2
+  rod: rod_e2
+  kind: post
+  s: {assumed: 229.4}
+  theta: {measured: null}
+  standoff: {measured: null}
+  d: {assumed: 3.5}
+  ball: {assumed: 5.25}
+  priority: 2
+  confidence: 'assumed (s), video (theta, r: on the rod line, R1)'
+  measured_on: null
+  method: 'post position assumed (auto: rod end +-3 mm / mid-span); theta/r from the rod line at s (video: theta 309.7, axis r 46.5, top 30.6 above the v1 tube)'
+- id: p_lu1
+  rod: rod_low_upper
+  kind: post
+  s: {assumed: 403.3}
+  theta: {measured: null}
+  standoff: {measured: null}
+  d: {assumed: 3.5}
+  ball: {assumed: 5.25}
+  priority: 3
+  confidence: 'assumed (s), video (theta, r: on the rod line, R1)'
+  measured_on: null
+  method: 'post position assumed (auto: rod end +-3 mm / mid-span); theta/r from the rod line at s (video: theta 52.6, axis r 24.5, top 12.1 above the v1 tube)'
+- id: p_lu2
+  rod: rod_low_upper
+  kind: post
+  s: {assumed: 454.4}
+  theta: {measured: null}
+  standoff: {measured: null}
+  d: {assumed: 3.5}
+  ball: {assumed: 5.25}
+  priority: 3
+  confidence: 'assumed (s), video (theta, r: on the rod line, R1)'
+  measured_on: null
+  method: 'post position assumed (auto: rod end +-3 mm / mid-span); theta/r from the rod line at s (video: theta 53.5, axis r 23.7, top 11.7 above the v1 tube)'
+- id: p_b1
+  rod: rod_b
+  kind: post
+  s: {assumed: 31.2}
+  theta: {measured: null}
+  standoff: {measured: null}
+  d: {assumed: 3.5}
+  ball: {assumed: 5.25}
+  priority: 1
+  confidence: 'assumed (s), video (theta, r: on the rod line, R1)'
+  measured_on: null
+  method: 'post position assumed (auto: rod end +-3 mm / mid-span); theta/r from the rod line at s (video: theta 175.0, axis r 47.5, top 29.0 above the v1 tube)'
+- id: p_b2
+  rod: rod_b
+  kind: post
+  s: {assumed: 174.2}
+  theta: {measured: null}
+  standoff: {measured: null}
+  d: {assumed: 3.5}
+  ball: {assumed: 5.25}
+  priority: 1
+  confidence: 'assumed (s), video (theta, r: on the rod line, R1)'
+  measured_on: null
+  method: 'post position assumed (auto: rod end +-3 mm / mid-span); theta/r from the rod line at s (video: theta 176.9, axis r 46.3, top 29.2 above the v1 tube)'
+- id: p_b3
+  rod: rod_b
+  kind: post
+  s: {assumed: 317.1}
+  theta: {measured: null}
+  standoff: {measured: null}
+  d: {assumed: 3.5}
+  ball: {assumed: 5.25}
+  priority: 1
+  confidence: 'assumed (s), video (theta, r: on the rod line, R1)'
+  measured_on: null
+  method: 'post position assumed (auto: rod end +-3 mm / mid-span); theta/r from the rod line at s (video: theta 178.9, axis r 45.2, top 30.9 above the v1 tube)'
+- id: p_c1
+  rod: rod_c
+  kind: post
+  s: {assumed: 30.9}
+  theta: {measured: null}
+  standoff: {measured: null}
+  d: {assumed: 3.5}
+  ball: {assumed: 5.25}
+  priority: 1
+  confidence: 'assumed (s), video (theta, r: on the rod line, R1)'
+  measured_on: null
+  method: 'post position assumed (auto: rod end +-3 mm / mid-span); theta/r from the rod line at s (video: theta 296.2, axis r 50.6, top 32.2 above the v1 tube)'
+- id: p_c2
+  rod: rod_c
+  kind: post
+  s: {assumed: 136.2}
+  theta: {measured: null}
+  standoff: {measured: null}
+  d: {assumed: 3.5}
+  ball: {assumed: 5.25}
+  priority: 1
+  confidence: 'assumed (s), video (theta, r: on the rod line, R1)'
+  measured_on: null
+  method: 'post position assumed (auto: rod end +-3 mm / mid-span); theta/r from the rod line at s (video: theta 301.8, axis r 47.9, top 30.4 above the v1 tube)'
+- id: p_c3
+  rod: rod_c
+  kind: post
+  s: {assumed: 241.6}
+  theta: {measured: null}
+  standoff: {measured: null}
+  d: {assumed: 3.5}
+  ball: {assumed: 5.25}
+  priority: 1
+  confidence: 'assumed (s), video (theta, r: on the rod line, R1)'
+  measured_on: null
+  method: 'post position assumed (auto: rod end +-3 mm / mid-span); theta/r from the rod line at s (video: theta 308.0, axis r 45.7, top 29.9 above the v1 tube)'
+- id: p_strap
+  kind: post
+  s: {assumed: 279}
+  theta: {assumed: 22}
+  r: {assumed: 24.0}
+  standoff: {measured: null}
+  d: {assumed: 3.0}
+  ball: {assumed: 0.0}
+  priority: 3
+  confidence: assumed
+  measured_on: null
+  method: lug carrying the strap ring (not visible in the video); was feature strap_ring_lug (type post)
 features:
 - id: bottom_cap
+  kind: cap
   type: lathe
   material: black
-  profile:
-  - [-3.0, 0]
-  - [-3.0, 4.0]
-  - [-2.0, 6.0]
-  - [-1.0, 11.0]
-  - [0.0, 15.0]
-  - [0.6, 16.5]
-  - [0.6, 0]
+  profile: [[-3.0, 0], [-3.0, 4.0], [-2.0, 6.0], [-1.0, 11.0], [0.0, 15.0], [0.6, 16.5], [0.6, 0]]
+  priority: 1
   confidence: assumed
+  measured_on: null
   method: black bottom cap + centre boss; radii from mask diameters at s -4..0.6 (p10) cut back to the hull median (boss ~3 mm, recon_report says 5.9)
 - id: pearl_rh1
+  kind: touch
   type: disc
   material: pearl
-  s: 110.9
-  theta: 235.9
-  r: 44.3
-  d: 14
-  h: 2.0
-  tilt: -30
-  under:
-  - [15, 3]
+  s: {video: 110.9}
+  theta: {video: 235.9}
+  r: {video: 44.3}
+  d: {video: 14}
+  h: {assumed: 2.0}
+  tilt: {video: -30}
+  under: {assumed: [[15, 3]]}
+  priority: 1
   confidence: video
-  method: triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305 (520,115) + f320 (515,205); r agrees with validation/v6_pearls_fit.json (rho 144 px = 42.8 mm, alpha 235-239); d from face-on frames; brass touch cup
-    under it assumed
+  measured_on: null
+  method: triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305 (520,115) + f320 (515,205); r agrees with validation/v6_pearls_fit.json (rho 144 px = 42.8 mm, alpha 235-239); d from face-on frames; brass touch cup under it assumed
 - id: pearl_rh2
+  kind: touch
   type: disc
   material: pearl
-  s: 135.2
-  theta: 234.4
-  r: 42.6
-  d: 14
-  h: 2.0
-  tilt: -30
-  under:
-  - [15, 3]
+  s: {video: 135.2}
+  theta: {video: 234.4}
+  r: {video: 42.6}
+  d: {video: 14}
+  h: {assumed: 2.0}
+  tilt: {video: -30}
+  under: {assumed: [[15, 3]]}
+  priority: 2
   confidence: video
+  measured_on: null
   method: triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305 (605,122) + f320 (597,210); tilt from area peak 195-207 deg (v6_pearls)
 - id: pearl_rh3
+  kind: touch
   type: disc
   material: pearl
-  s: 172.3
-  theta: 240.1
-  r: 43.4
-  d: 14
-  h: 2.0
-  tilt: -30
-  under:
-  - [15, 3]
+  s: {video: 172.3}
+  theta: {video: 240.1}
+  r: {video: 43.4}
+  d: {video: 14}
+  h: {assumed: 2.0}
+  tilt: {video: -30}
+  under: {assumed: [[15, 3]]}
+  priority: 2
   confidence: video
+  measured_on: null
   method: triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305 (732,112) + f320 (725,195)
 - id: pearl_lh1
+  kind: touch
   type: disc
   material: pearl
-  s: 317.9
-  theta: 177.4
-  r: 34.0
-  d: 12
-  h: 2.0
-  under:
-  - [13, 3]
+  s: {video: 317.9}
+  theta: {video: 177.4}
+  r: {video: 34.0}
+  d: {video: 12}
+  h: {assumed: 2.0}
+  under: {assumed: [[13, 3]]}
+  priority: 3
   confidence: video
+  measured_on: null
   method: triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305 (1229,245) + f320 (1225,320); d from f305
 - id: pearl_lh2
+  kind: touch
   type: disc
   material: pearl
-  s: 334.8
-  theta: 197.7
-  r: 35.1
-  d: 13
-  h: 2.0
-  under:
-  - [14, 3]
+  s: {video: 334.8}
+  theta: {video: 197.7}
+  r: {video: 35.1}
+  d: {video: 13}
+  h: {assumed: 2.0}
+  under: {assumed: [[14, 3]]}
+  priority: 3
   confidence: video
+  measured_on: null
   method: triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305 (1287,203) + f320 (1284,289)
 - id: pearl_lh3
+  kind: touch
   type: disc
   material: pearl
-  s: 352.2
-  theta: 187.3
-  r: 33.5
-  d: 10
-  h: 2.0
-  under:
-  - [11, 3]
+  s: {video: 352.2}
+  theta: {video: 187.3}
+  r: {video: 33.5}
+  d: {video: 10}
+  h: {assumed: 2.0}
+  under: {assumed: [[11, 3]]}
+  priority: 3
   confidence: video
+  measured_on: null
   method: triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305 (1345,225) + f320 (1344,304)
 - id: pearl_lh4
+  kind: touch
   type: disc
   material: pearl
-  s: 367.9
-  theta: 200.9
-  r: 33.0
-  d: 13
-  h: 2.0
-  under:
-  - [14, 3]
+  s: {video: 367.9}
+  theta: {video: 200.9}
+  r: {video: 33.0}
+  d: {video: 13}
+  h: {assumed: 2.0}
+  under: {assumed: [[14, 3]]}
+  priority: 3
   confidence: video
+  measured_on: null
   method: triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305 (1402,203) + f320 (1394,276), rms 4 px; r raised 30.0 -> 33.0 (assumed) to clear its cup
 - id: cup_rh1
+  kind: cup
   type: disc
-  s: 93.2
-  theta: 227
-  r: 29.5
-  d: 40
-  h: 5
-  tilt: -17
-  stem: {d: 26}
+  s: {video: 93.2}
+  theta: {video: 227}
+  r: {assumed: 29.5}
+  d: {video: 40}
+  h: {assumed: 5}
+  tilt: {video: -17}
+  stem: {d: {assumed: 26}}
+  priority: 1
   confidence: video (position), assumed (r)
-  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305/f310/f315/f320 (rms 6 px); face-on ~210 deg -> tilt; h/stem assumed; r raised 28.0 -> 29.5: tone-hole chimney + 4 mm standoff under the cup (assumed,
-    polish pass)'
+  measured_on: null
+  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305/f310/f315/f320 (rms 6 px); face-on ~210 deg -> tilt; h/stem assumed; r raised 28.0 -> 29.5: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass)'
 - id: cup_rh2
+  kind: cup
   type: disc
-  s: 146.5
-  theta: 229
-  r: 29.0
-  d: 30
-  h: 5
-  tilt: -35
-  stem: {d: 22}
+  s: {assumed: 146.5}
+  theta: {assumed: 229}
+  r: {assumed: 29.0}
+  d: {assumed: 30}
+  h: {assumed: 5}
+  tilt: {assumed: -35}
+  stem: {d: {assumed: 22}}
+  priority: 2
   confidence: assumed
+  measured_on: null
   method: 'by analogy with cup_rh3 (same offset from its pearl); only partly visible; r raised 28.0 -> 29.0: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass)'
 - id: cup_rh3
+  kind: cup
   type: disc
-  s: 182.8
-  theta: 230
-  r: 28.7
-  d: 30
-  h: 5
-  tilt: -35
-  stem: {d: 22}
+  s: {video: 182.8}
+  theta: {video: 230}
+  r: {assumed: 28.7}
+  d: {video: 30}
+  h: {assumed: 5}
+  tilt: {video: -35}
+  stem: {d: {assumed: 22}}
+  priority: 2
   confidence: video (position), assumed (r)
-  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305 (767,170) f310 (767,182) f320 (760,227), rms 3.6 px; face-on at 195 deg -> tilt -35; r raised 28.0 -> 28.7: tone-hole chimney + 4 mm standoff under the
-    cup (assumed, polish pass)'
+  measured_on: null
+  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305 (767,170) f310 (767,182) f320 (760,227), rms 3.6 px; face-on at 195 deg -> tilt -35; r raised 28.0 -> 28.7: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass)'
 - id: cup_bc1
+  kind: cup
   type: disc
-  s: 47.8
-  theta: 228.1
-  r: 34.0
-  d: 44
-  h: 6
-  tilt: -4
-  stem: {d: 30}
+  s: {video: 47.8}
+  theta: {video: 228.1}
+  r: {video: 34.0}
+  d: {video: 44}
+  h: {assumed: 6}
+  tilt: {video: -4}
+  stem: {d: {assumed: 30}}
+  priority: 1
   confidence: video
+  measured_on: null
   method: triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305 (305,153) + f320 (302,228); face-on ~224 deg; d from f320 (150 px)
 - id: cup_low1
+  kind: cup
   type: disc
-  s: 53.6
-  theta: 104.5
-  r: 24.5
-  d: 34
-  h: 5
-  tilt: 45
-  stem: {d: 16}
+  s: {video: 53.6}
+  theta: {video: 104.5}
+  r: {assumed: 24.5}
+  d: {video: 34}
+  h: {assumed: 5}
+  tilt: {video: 45}
+  stem: {d: {assumed: 16}}
+  priority: 1
   confidence: video (position), assumed (r)
-  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f292/f298/f304 (rms 4 px); face-on 142-159 deg -> tilt +45; r raised 21.5 -> 24.5 (assumed): a 4 mm radial standoff (r 29-30) put ~50 % of the cup outside
-    the hull, so the low cups stay near their triangulated r on a short slanted chimney'
+  measured_on: null
+  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f292/f298/f304 (rms 4 px); face-on 142-159 deg -> tilt +45; r raised 21.5 -> 24.5 (assumed): a 4 mm radial standoff (r 29-30) put ~50 % of the cup outside the hull, so the low cups stay near their triangulated r on a short slanted chimney'
 - id: cup_low2
+  kind: cup
   type: disc
-  s: 89.1
-  theta: 104.4
-  r: 24.5
-  d: 34
-  h: 5
-  tilt: 45
-  stem: {d: 16}
+  s: {video: 89.1}
+  theta: {video: 104.4}
+  r: {assumed: 24.5}
+  d: {video: 34}
+  h: {assumed: 5}
+  tilt: {video: 45}
+  stem: {d: {assumed: 16}}
+  priority: 1
   confidence: video (position), assumed (r)
-  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f292/f298/f304 (rms 2.5 px); r raised 21.5 -> 24.5 (assumed): a 4 mm radial standoff (r 29-30) put ~50 % of the cup outside the hull, so the low cups stay
-    near their triangulated r on a short slanted chimney'
+  measured_on: null
+  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f292/f298/f304 (rms 2.5 px); r raised 21.5 -> 24.5 (assumed): a 4 mm radial standoff (r 29-30) put ~50 % of the cup outside the hull, so the low cups stay near their triangulated r on a short slanted chimney'
 - id: rod_a
+  kind: rod
   type: rod
-  s0: 78.4
-  theta0: 171.5
-  r0: 39.5
-  s1: 202.9
-  theta1: 170.1
-  r1: 37.2
-  d: 4
+  between: [p_a1, p_a2]
+  line: {video: [[78.4, 171.5, 39.5], [202.9, 170.1, 37.2]]}
+  standoff: {measured: null}
+  d: {assumed: 4}
+  priority: 1
   confidence: video
-  method: 'primitives.fit_rod: straight line through the KLT 3D points of that rod (rms 0.7-5 mm), ends = extent of the points; posts: radial from the tube to the rod at the listed s (auto = both ends + mid-span if > 120 mm); post positions assumed'
-  posts: [80, 200]
+  measured_on: null
+  method: 'primitives.fit_rod: straight line through the KLT 3D points of that rod (rms 0.7-5 mm), ends = extent of the points; carried by the posts with rod: rod_a; line = rod ends [s, theta, r]; standoff = top of the rod above the tube (R2)'
 - id: rod_guard_low
+  kind: rod
   type: rod
-  s0: 32.2
-  theta0: 107.8
-  r0: 46.6
-  s1: 173.2
-  theta1: 108.7
-  r1: 41.3
-  d: 3
+  between: [p_gl1, p_gl3]
+  line: {video: [[32.2, 107.8, 46.6], [173.2, 108.7, 41.3]]}
+  standoff: {measured: null}
+  d: {assumed: 3}
+  priority: 1
   confidence: video
-  method: 'primitives.fit_rod: straight line through the KLT 3D points of that rod (rms 0.7-5 mm), ends = extent of the points; posts: radial from the tube to the rod at the listed s (auto = both ends + mid-span if > 120 mm); post positions assumed'
-  posts: [36, 100, 170]
+  measured_on: null
+  method: 'primitives.fit_rod: straight line through the KLT 3D points of that rod (rms 0.7-5 mm), ends = extent of the points; carried by the posts with rod: rod_guard_low; line = rod ends [s, theta, r]; standoff = top of the rod above the tube (R2)'
 - id: rod_top_long
+  kind: rod
   type: rod
-  s0: 208.4
-  theta0: 258.6
-  r0: 35.8
-  s1: 480.6
-  theta1: 257.1
-  r1: 35.7
-  d: 4
+  between: [p_tl1, p_tl4]
+  line: {video: [[208.4, 258.6, 35.8], [480.6, 257.1, 35.7]]}
+  standoff: {measured: null}
+  d: {assumed: 4}
+  priority: 3
   confidence: video
-  method: 'primitives.fit_rod: straight line through the KLT 3D points of that rod (rms 0.7-5 mm), ends = extent of the points; posts: radial from the tube to the rod at the listed s (auto = both ends + mid-span if > 120 mm); post positions assumed'
-  posts: [210, 300, 400, 478]
-- {id: rod_top_short, type: rod, s0: 252.1, theta0: 259.7, r0: 43.1, s1: 320.5, theta1: 258.8, r1: 42.2, d: 4, confidence: video, method: 'primitives.fit_rod: straight line through the KLT 3D points of that rod (rms 0.7-5 mm), ends = extent of the points;
-    posts: radial from the tube to the rod at the listed s (auto = both ends + mid-span if > 120 mm); post positions assumed', posts: auto}
-- {id: rod_e1, type: rod, s0: 139.6, theta0: 323.4, r0: 39.5, s1: 189.3, theta1: 323.0, r1: 37.3, d: 4, confidence: video, method: 'primitives.fit_rod: straight line through the KLT 3D points of that rod (rms 0.7-5 mm), ends = extent of the points; posts:
-    radial from the tube to the rod at the listed s (auto = both ends + mid-span if > 120 mm); post positions assumed', posts: auto}
-- {id: rod_e2, type: rod, s0: 202.3, theta0: 317.8, r0: 44.7, s1: 232.4, theta1: 308.8, r1: 46.8, d: 4, confidence: video, method: 'primitives.fit_rod: straight line through the KLT 3D points of that rod (rms 0.7-5 mm), ends = extent of the points; posts:
-    radial from the tube to the rod at the listed s (auto = both ends + mid-span if > 120 mm); post positions assumed', posts: auto}
-- {id: rod_low_upper, type: rod, s0: 400.3, theta0: 52.6, r0: 24.6, s1: 457.4, theta1: 53.5, r1: 23.6, d: 4, confidence: video, method: 'primitives.fit_rod: straight line through the KLT 3D points of that rod (rms 0.7-5 mm), ends = extent of the points;
-    posts: radial from the tube to the rod at the listed s (auto = both ends + mid-span if > 120 mm); post positions assumed', posts: auto}
+  measured_on: null
+  method: 'primitives.fit_rod: straight line through the KLT 3D points of that rod (rms 0.7-5 mm), ends = extent of the points; carried by the posts with rod: rod_top_long; line = rod ends [s, theta, r]; standoff = top of the rod above the tube (R2)'
+- id: rod_top_short
+  kind: rod
+  type: rod
+  between: [p_ts1, p_ts2]
+  line: {video: [[252.1, 259.7, 43.1], [320.5, 258.8, 42.2]]}
+  standoff: {measured: null}
+  d: {assumed: 4}
+  priority: 3
+  confidence: video
+  measured_on: null
+  method: 'primitives.fit_rod: straight line through the KLT 3D points of that rod (rms 0.7-5 mm), ends = extent of the points; carried by the posts with rod: rod_top_short; line = rod ends [s, theta, r]; standoff = top of the rod above the tube (R2)'
+- id: rod_e1
+  kind: rod
+  type: rod
+  between: [p_e1_1, p_e1_2]
+  line: {video: [[139.6, 323.4, 39.5], [189.3, 323.0, 37.3]]}
+  standoff: {measured: null}
+  d: {assumed: 4}
+  priority: 2
+  confidence: video
+  measured_on: null
+  method: 'primitives.fit_rod: straight line through the KLT 3D points of that rod (rms 0.7-5 mm), ends = extent of the points; carried by the posts with rod: rod_e1; line = rod ends [s, theta, r]; standoff = top of the rod above the tube (R2)'
+- id: rod_e2
+  kind: rod
+  type: rod
+  between: [p_e2_1, p_e2_2]
+  line: {video: [[202.3, 317.8, 44.7], [232.4, 308.8, 46.8]]}
+  standoff: {measured: null}
+  d: {assumed: 4}
+  priority: 2
+  confidence: video
+  measured_on: null
+  method: 'primitives.fit_rod: straight line through the KLT 3D points of that rod (rms 0.7-5 mm), ends = extent of the points; carried by the posts with rod: rod_e2; line = rod ends [s, theta, r]; standoff = top of the rod above the tube (R2)'
+- id: rod_low_upper
+  kind: rod
+  type: rod
+  between: [p_lu1, p_lu2]
+  line: {video: [[400.3, 52.6, 24.6], [457.4, 53.5, 23.6]]}
+  standoff: {measured: null}
+  d: {assumed: 4}
+  priority: 3
+  confidence: video
+  measured_on: null
+  method: 'primitives.fit_rod: straight line through the KLT 3D points of that rod (rms 0.7-5 mm), ends = extent of the points; carried by the posts with rod: rod_low_upper; line = rod ends [s, theta, r]; standoff = top of the rod above the tube (R2)'
 - id: cup_p1
+  kind: cup
   type: disc
-  s: 33.5
-  theta: 28
-  r: 29.0
-  d: 34
-  h: 4
-  stem: {d: 26}
+  s: {video: 33.5}
+  theta: {video: 28}
+  r: {assumed: 29.0}
+  d: {video: 34}
+  h: {assumed: 4}
+  stem: {d: {assumed: 26}}
+  priority: 1
   confidence: video (position), assumed (r)
+  measured_on: null
   method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f256/f262/f362, rms 15 px (poor); d from satin f0; r raised 25.5 -> 29.0: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass)'
 - id: cup_p2
+  kind: cup
   type: disc
-  s: 179.8
-  theta: 32.9
-  r: 27.7
-  d: 32
-  h: 4
-  stem: {d: 24}
+  s: {video: 179.8}
+  theta: {video: 32.9}
+  r: {assumed: 27.7}
+  d: {video: 32}
+  h: {assumed: 4}
+  stem: {d: {assumed: 24}}
+  priority: 2
   confidence: video (position), assumed (r)
+  measured_on: null
   method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f256 (755,250) f262 (760,270) f362 (755,180), rms 3.8 px; r raised 23.7 -> 27.7: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass)'
 - id: thumb_rest
+  kind: plate
   type: box
-  s: 129.9
-  theta: 22
-  r: 21.5
-  size: [44, 18, 4]
+  s: {video: 129.9}
+  theta: {video: 22}
+  r: {assumed: 21.5}
+  size: {video: [44, 18, null], assumed: [null, null, 4]}
+  priority: 1
   confidence: video
+  measured_on: null
   method: triangulated (primitives.triangulate) from the face/feature centre read in gold frames (screw head) f256/f262/f362, rms 7 px; plate outline from satin f0 (~150 x 60 px); r set so the plate sits on the tube (assumed)
-- {id: thumb_rest_screw, type: disc, s: 129.9, theta: 22, r: 24.5, d: 9, h: 3, confidence: video, method: 'screw head of the thumb rest, same triangulation'}
-- id: cup_ua
+- id: thumb_rest_screw
+  kind: plate
   type: disc
-  s: 297.2
-  theta: 334.7
-  r: 25.8
-  d: 27
-  h: 4
-  stem: {d: 20}
+  s: {video: 129.9}
+  theta: {video: 22}
+  r: {assumed: 24.5}
+  d: {assumed: 9}
+  h: {assumed: 3}
+  priority: 3
+  confidence: video
+  measured_on: null
+  method: screw head of the thumb rest, same triangulation
+- id: cup_ua
+  kind: cup
+  type: disc
+  s: {video: 297.2}
+  theta: {video: 334.7}
+  r: {assumed: 25.8}
+  d: {video: 27}
+  h: {assumed: 4}
+  stem: {d: {assumed: 20}}
+  priority: 3
   confidence: video (position), assumed (r)
+  measured_on: null
   method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f350 (1155,205) + f362 (1157,255), rms 0.9 px; r raised 22.8 -> 25.8: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass)'
 - id: cup_ub
+  kind: cup
   type: disc
-  s: 354.4
-  theta: 339.2
-  r: 23.9
-  d: 25
-  h: 4
-  stem: {d: 19}
+  s: {video: 354.4}
+  theta: {video: 339.2}
+  r: {assumed: 23.9}
+  d: {video: 25}
+  h: {assumed: 4}
+  stem: {d: {assumed: 19}}
+  priority: 3
   confidence: video (position), assumed (r)
+  measured_on: null
   method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f350 (1350,202) + f362 (1352,248), rms 0.8 px; r raised 21.1 -> 23.9: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass)'
 - id: cup_uc
+  kind: cup
   type: disc
-  s: 444.6
-  theta: 349.3
-  r: 22.7
-  d: 19
-  h: 4
-  stem: {d: 14}
+  s: {video: 444.6}
+  theta: {video: 349.3}
+  r: {assumed: 22.7}
+  d: {video: 19}
+  h: {assumed: 4}
+  stem: {d: {assumed: 14}}
+  priority: 3
   confidence: video (position), assumed (r)
+  measured_on: null
   method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f362 (1662,235) + f256 (1655,300), rms 2.2 px; r raised 22.5 -> 22.7: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass)'
 - id: octave_touch
+  kind: touch
   type: disc
-  s: 381.2
-  theta: 25.4
-  r: 22.7
-  d: 26
-  h: 3
-  stem: {d: 8}
+  s: {video: 381.2}
+  theta: {video: 25.4}
+  r: {video: 22.7}
+  d: {video: 26}
+  h: {assumed: 3}
+  stem: {d: {assumed: 8}}
+  priority: 3
   confidence: video
+  measured_on: null
   method: triangulated (primitives.triangulate) from the face/feature centre read in gold frames f362 (1440,190) + f256 (1445,255), rms 2 px
 - id: black_box
+  kind: block
   type: box
   material: black
-  s: 284
-  theta: 130
-  r: 42.5
-  size: [36, 22, 49]
+  s: {video: 284}
+  theta: {video: 130}
+  r: {video: 42.5}
+  size: {video: [36, 22, 49]}
+  priority: 2
   confidence: video
-  method: 'black thumb-hook/rest block: extents from the emeo_hull spike (s 266-300, theta peak 130, r to 67) and satin f0/f61; 13 % lies outside the hull (dark part, masks lose it); polish: checked at 180/224/357 deg (the dark cage above the tube at 357
-    is this block seen from behind); inner face extended to the tube'
+  measured_on: null
+  method: 'black thumb-hook/rest block: extents from the emeo_hull spike (s 266-300, theta peak 130, r to 67) and satin f0/f61; 13 % lies outside the hull (dark part, masks lose it); polish: checked at 180/224/357 deg (the dark cage above the tube at 357 is this block seen from behind); inner face extended to the tube'
 - id: fork_key
+  kind: touch
   type: box
-  s: 362.0
-  theta: 106
-  r: 54
-  size: [20, 12, 4]
+  s: {video: 362.0}
+  theta: {video: 106}
+  r: {video: 54}
+  size: {video: [20, 12, null], assumed: [null, null, 4]}
+  priority: 2
   confidence: video
+  measured_on: null
   method: 'touch plate at the tip of the fork-shaped lever: hull spike s 349-368, theta 100-112, r 50-58; polish: s moved +3.5 mm (more puts it outside the hull spike s 349-368) to match the fork tips at 180/357 deg'
-- {id: fork_key_arm, type: rod, s0: 362.0, theta0: 106, r0: 55, s1: 362.0, theta1: 106, r1: 14.0, d: 3, balls: false, confidence: assumed, method: arm from the touch plate to the tube}
-- id: lever_lh_side
-  type: box
-  s: 343
-  theta: 142
-  r: 48
-  size: [18, 12, 4]
-  confidence: video
-  method: 'touch plate: hull spike s 334-352, theta 136-148, r 45-51'
-- {id: lever_lh_side_arm, type: rod, s0: 343, theta0: 142, r0: 49, s1: 343, theta1: 142, r1: 14.5, d: 3, balls: false, confidence: assumed, method: arm from the touch plate to the tube}
-- id: cup_lh1
-  type: disc
-  s: 323
-  theta: 172
-  r: 24.7
-  d: 24
-  h: 4
-  tilt: -20
-  stem: {d: 18}
+- id: fork_key_arm
+  kind: arm
+  type: arm
+  from: {ref: fork_key, ds: {assumed: 0.0}, dtheta: {assumed: 0.0}, dr: {assumed: 1.0}}
+  to: {ref: fork_key, ds: {assumed: 0.0}, dtheta: {assumed: 0.0}, r: {assumed: 14.0}}
+  d: {assumed: 3}
+  priority: 3
   confidence: assumed
+  measured_on: null
+  method: 'arm from the touch plate to the tube; v2: endpoints as offsets from the features they join (R5), so the arm follows when those are measured'
+- id: lever_lh_side
+  kind: touch
+  type: box
+  s: {video: 343}
+  theta: {video: 142}
+  r: {video: 48}
+  size: {video: [18, 12, null], assumed: [null, null, 4]}
+  priority: 2
+  confidence: video
+  measured_on: null
+  method: 'touch plate: hull spike s 334-352, theta 136-148, r 45-51'
+- id: lever_lh_side_arm
+  kind: arm
+  type: arm
+  from: {ref: lever_lh_side, ds: {assumed: 0.0}, dtheta: {assumed: 0.0}, dr: {assumed: 1.0}}
+  to: {ref: lever_lh_side, ds: {assumed: 0.0}, dtheta: {assumed: 0.0}, r: {assumed: 14.5}}
+  d: {assumed: 3}
+  priority: 3
+  confidence: assumed
+  measured_on: null
+  method: 'arm from the touch plate to the tube; v2: endpoints as offsets from the features they join (R5), so the arm follows when those are measured'
+- id: cup_lh1
+  kind: cup
+  type: disc
+  s: {assumed: 323}
+  theta: {assumed: 172}
+  r: {assumed: 24.7}
+  d: {assumed: 24}
+  h: {assumed: 4}
+  tilt: {assumed: -20}
+  stem: {d: {assumed: 18}}
+  priority: 3
+  confidence: assumed
+  measured_on: null
   method: 'LH pad cup under its pearl, placed by analogy with the RH stack (pearl +5 mm in s, -5 deg, r ~23); visible in f305/f320 but not triangulated; r raised 24 -> 24.7: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass)'
 - id: cup_lh2
+  kind: cup
   type: disc
-  s: 340
-  theta: 192
-  r: 24.1
-  d: 24
-  h: 4
-  tilt: -20
-  stem: {d: 18}
+  s: {assumed: 340}
+  theta: {assumed: 192}
+  r: {assumed: 24.1}
+  d: {assumed: 24}
+  h: {assumed: 4}
+  tilt: {assumed: -20}
+  stem: {d: {assumed: 18}}
+  priority: 3
   confidence: assumed
+  measured_on: null
   method: 'LH pad cup under its pearl, placed by analogy with the RH stack (pearl +5 mm in s, -5 deg, r ~23); visible in f305/f320 but not triangulated; r raised 24 -> 24.1: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass)'
 - id: cup_lh3
+  kind: cup
   type: disc
-  s: 357
-  theta: 182
-  r: 23.9
-  d: 20
-  h: 4
-  tilt: -20
-  stem: {d: 15}
+  s: {assumed: 357}
+  theta: {assumed: 182}
+  r: {assumed: 23.9}
+  d: {assumed: 20}
+  h: {assumed: 4}
+  tilt: {assumed: -20}
+  stem: {d: {assumed: 15}}
+  priority: 3
   confidence: assumed
+  measured_on: null
   method: 'LH pad cup under its pearl, placed by analogy with the RH stack (pearl +5 mm in s, -5 deg, r ~23); visible in f305/f320 but not triangulated; r raised 23 -> 23.9: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass)'
 - id: cup_lh4
+  kind: cup
   type: disc
-  s: 373
-  theta: 195
-  r: 23.6
-  d: 24
-  h: 4
-  tilt: -20
-  stem: {d: 18}
+  s: {assumed: 373}
+  theta: {assumed: 195}
+  r: {assumed: 23.6}
+  d: {assumed: 24}
+  h: {assumed: 4}
+  tilt: {assumed: -20}
+  stem: {d: {assumed: 18}}
+  priority: 3
   confidence: assumed
+  measured_on: null
   method: 'LH pad cup under its pearl, placed by analogy with the RH stack (pearl +5 mm in s, -5 deg, r ~23); visible in f305/f320 but not triangulated; r raised 22 -> 23.6: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass)'
 - id: cup_low3
+  kind: cup
   type: disc
-  s: 120
-  theta: 104.5
-  r: 24.5
-  d: 34
-  h: 5
-  tilt: 45
-  stem: {d: 16}
+  s: {assumed: 120}
+  theta: {assumed: 104.5}
+  r: {assumed: 24.5}
+  d: {assumed: 34}
+  h: {assumed: 5}
+  tilt: {assumed: 45}
+  stem: {d: {assumed: 16}}
+  priority: 1
   confidence: assumed
-  method: 'third cup of the low row, s from its x in f292/f304, theta/r copied from cup_low1/2; r raised 21.5 -> 24.5 (assumed): a 4 mm radial standoff (r 29-30) put ~50 % of the cup outside the hull, so the low cups stay near their triangulated r on a
-    short slanted chimney'
-- {id: arm_rh1, type: rod, s0: 110.9, theta0: 235.9, r0: 40.5, s1: 100, theta1: 228, r1: 28.5, d: 4, balls: false, confidence: assumed, method: 'key arm from the pearl down to its cup (connection drawn, not measured)'}
-- {id: arm_rh2, type: rod, s0: 135.2, theta0: 234.4, r0: 38.5, s1: 144, theta1: 229, r1: 28.0, d: 4, balls: false, confidence: assumed, method: 'key arm from the pearl down to its cup (connection drawn, not measured)'}
-- {id: arm_rh3, type: rod, s0: 172.3, theta0: 240.1, r0: 39.5, s1: 180, theta1: 230, r1: 27.7, d: 4, balls: false, confidence: assumed, method: 'key arm from the pearl down to its cup (connection drawn, not measured)'}
-- {id: arm_lh1, type: rod, s0: 317.9, theta0: 177.4, r0: 30.5, s1: 323, theta1: 172, r1: 23.7, d: 3.5, balls: false, confidence: assumed, method: 'key arm from the pearl down to its cup (connection drawn, not measured)'}
-- {id: arm_lh2, type: rod, s0: 334.8, theta0: 197.7, r0: 31.5, s1: 340, theta1: 192, r1: 23.1, d: 3.5, balls: false, confidence: assumed, method: 'key arm from the pearl down to its cup (connection drawn, not measured)'}
-- {id: arm_lh3, type: rod, s0: 352.2, theta0: 187.3, r0: 30.0, s1: 357, theta1: 182, r1: 22.9, d: 3.5, balls: false, confidence: assumed, method: 'key arm from the pearl down to its cup (connection drawn, not measured)'}
-- {id: arm_lh4, type: rod, s0: 367.9, theta0: 200.9, r0: 29.5, s1: 373, theta1: 195, r1: 22.6, d: 3.5, balls: false, confidence: assumed, method: 'key arm from the pearl down to its cup (connection drawn, not measured)'}
-- {id: rod_b, type: rod, s0: 28.2, theta0: 175.0, r0: 47.5, s1: 320.1, theta1: 178.9, r1: 45.2, d: 4, confidence: video, method: 'primitives.fit_rod: straight line through the KLT 3D points of that rod (rms 0.7-5 mm), ends = extent of the points; posts:
-    radial from the tube to the rod at the listed s (auto = both ends + mid-span if > 120 mm); post positions assumed', posts: auto}
-- {id: rod_c, type: rod, s0: 27.9, theta0: 296.1, r0: 50.7, s1: 244.6, theta1: 308.2, r1: 45.6, d: 4, confidence: video, method: 'primitives.fit_rod: straight line through the KLT 3D points of that rod (rms 0.7-5 mm), ends = extent of the points; posts:
-    radial from the tube to the rod at the listed s (auto = both ends + mid-span if > 120 mm); post positions assumed', posts: auto}
+  measured_on: null
+  method: 'third cup of the low row, s from its x in f292/f304, theta/r copied from cup_low1/2; r raised 21.5 -> 24.5 (assumed): a 4 mm radial standoff (r 29-30) put ~50 % of the cup outside the hull, so the low cups stay near their triangulated r on a short slanted chimney'
+- id: arm_rh1
+  kind: arm
+  type: arm
+  from: {ref: pearl_rh1, ds: {assumed: 0.0}, dtheta: {assumed: 0.0}, dr: {assumed: -3.8}}
+  to: {ref: cup_rh1, ds: {assumed: 6.8}, dtheta: {assumed: 1.0}, dr: {assumed: -1.0}}
+  d: {assumed: 4}
+  priority: 2
+  confidence: assumed
+  measured_on: null
+  method: 'key arm from the pearl down to its cup (connection drawn, not measured); v2: endpoints as offsets from the features they join (R5), so the arm follows when those are measured'
+- id: arm_rh2
+  kind: arm
+  type: arm
+  from: {ref: pearl_rh2, ds: {assumed: 0.0}, dtheta: {assumed: 0.0}, dr: {assumed: -4.1}}
+  to: {ref: cup_rh2, ds: {assumed: -2.5}, dtheta: {assumed: 0.0}, dr: {assumed: -1.0}}
+  d: {assumed: 4}
+  priority: 2
+  confidence: assumed
+  measured_on: null
+  method: 'key arm from the pearl down to its cup (connection drawn, not measured); v2: endpoints as offsets from the features they join (R5), so the arm follows when those are measured'
+- id: arm_rh3
+  kind: arm
+  type: arm
+  from: {ref: pearl_rh3, ds: {assumed: 0.0}, dtheta: {assumed: 0.0}, dr: {assumed: -3.9}}
+  to: {ref: cup_rh3, ds: {assumed: -2.8}, dtheta: {assumed: 0.0}, dr: {assumed: -1.0}}
+  d: {assumed: 4}
+  priority: 2
+  confidence: assumed
+  measured_on: null
+  method: 'key arm from the pearl down to its cup (connection drawn, not measured); v2: endpoints as offsets from the features they join (R5), so the arm follows when those are measured'
+- id: arm_lh1
+  kind: arm
+  type: arm
+  from: {ref: pearl_lh1, ds: {assumed: 0.0}, dtheta: {assumed: 0.0}, dr: {assumed: -3.5}}
+  to: {ref: cup_lh1, ds: {assumed: 0.0}, dtheta: {assumed: 0.0}, dr: {assumed: -1.0}}
+  d: {assumed: 3.5}
+  priority: 3
+  confidence: assumed
+  measured_on: null
+  method: 'key arm from the pearl down to its cup (connection drawn, not measured); v2: endpoints as offsets from the features they join (R5), so the arm follows when those are measured'
+- id: arm_lh2
+  kind: arm
+  type: arm
+  from: {ref: pearl_lh2, ds: {assumed: 0.0}, dtheta: {assumed: 0.0}, dr: {assumed: -3.6}}
+  to: {ref: cup_lh2, ds: {assumed: 0.0}, dtheta: {assumed: 0.0}, dr: {assumed: -1.0}}
+  d: {assumed: 3.5}
+  priority: 3
+  confidence: assumed
+  measured_on: null
+  method: 'key arm from the pearl down to its cup (connection drawn, not measured); v2: endpoints as offsets from the features they join (R5), so the arm follows when those are measured'
+- id: arm_lh3
+  kind: arm
+  type: arm
+  from: {ref: pearl_lh3, ds: {assumed: 0.0}, dtheta: {assumed: 0.0}, dr: {assumed: -3.5}}
+  to: {ref: cup_lh3, ds: {assumed: 0.0}, dtheta: {assumed: 0.0}, dr: {assumed: -1.0}}
+  d: {assumed: 3.5}
+  priority: 3
+  confidence: assumed
+  measured_on: null
+  method: 'key arm from the pearl down to its cup (connection drawn, not measured); v2: endpoints as offsets from the features they join (R5), so the arm follows when those are measured'
+- id: arm_lh4
+  kind: arm
+  type: arm
+  from: {ref: pearl_lh4, ds: {assumed: 0.0}, dtheta: {assumed: 0.0}, dr: {assumed: -3.5}}
+  to: {ref: cup_lh4, ds: {assumed: 0.0}, dtheta: {assumed: 0.0}, dr: {assumed: -1.0}}
+  d: {assumed: 3.5}
+  priority: 3
+  confidence: assumed
+  measured_on: null
+  method: 'key arm from the pearl down to its cup (connection drawn, not measured); v2: endpoints as offsets from the features they join (R5), so the arm follows when those are measured'
+- id: rod_b
+  kind: rod
+  type: rod
+  between: [p_b1, p_b3]
+  line: {video: [[28.2, 175.0, 47.5], [320.1, 178.9, 45.2]]}
+  standoff: {measured: null}
+  d: {assumed: 4}
+  priority: 1
+  confidence: video
+  measured_on: null
+  method: 'primitives.fit_rod: straight line through the KLT 3D points of that rod (rms 0.7-5 mm), ends = extent of the points; carried by the posts with rod: rod_b; line = rod ends [s, theta, r]; standoff = top of the rod above the tube (R2)'
+- id: rod_c
+  kind: rod
+  type: rod
+  between: [p_c1, p_c3]
+  line: {video: [[27.9, 296.1, 50.7], [244.6, 308.2, 45.6]]}
+  standoff: {measured: null}
+  d: {assumed: 4}
+  priority: 1
+  confidence: video
+  measured_on: null
+  method: 'primitives.fit_rod: straight line through the KLT 3D points of that rod (rms 0.7-5 mm), ends = extent of the points; carried by the posts with rod: rod_c; line = rod ends [s, theta, r]; standoff = top of the rod above the tube (R2)'
 - id: cup_rh4
+  kind: cup
   type: disc
-  s: 216
-  theta: 230
-  r: 27.8
-  d: 33
-  h: 5
-  tilt: -35
-  stem: {d: 24}
+  s: {assumed: 216}
+  theta: {assumed: 230}
+  r: {assumed: 27.8}
+  d: {assumed: 33}
+  h: {assumed: 5}
+  tilt: {assumed: -35}
+  stem: {d: {assumed: 24}}
+  priority: 2
   confidence: assumed
+  measured_on: null
   method: 'one view (f305 ~(880,190)) + analogy with cup_rh3; checked by overlay; r raised 26 -> 27.8: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass)'
-- {id: strap_ring, type: ring, s: 279, theta: 22, r: 29, d: 12, w: 2, confidence: video, method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f274 (~1085,330) + f290 (~1083,330); ring size from f274 (~40 px)'}
-- {id: strap_ring_lug, type: post, s: 279, theta: 22, r: 24.0, d: 3.0, confidence: assumed, method: lug carrying the strap ring (not visible in the video)}
+- id: strap_ring
+  kind: ring
+  type: ring
+  s: {video: 279}
+  theta: {video: 22}
+  r: {video: 29}
+  d: {video: 12}
+  w: {assumed: 2}
+  priority: 1
+  confidence: video
+  measured_on: null
+  method: triangulated (primitives.triangulate) from the face/feature centre read in gold frames f274 (~1085,330) + f290 (~1083,330); ring size from f274 (~40 px)

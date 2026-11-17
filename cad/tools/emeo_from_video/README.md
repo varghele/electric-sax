@@ -128,3 +128,53 @@ Measuring helpers in `primitives.py`: `triangulate([(frame, u, v), ...])` (same 
 with a pixel grid), `emeo_model.overlay(...)` (model blended onto frames). `scale.active` in the yaml switches all
 non-caliper lengths with one factor. The fit check keeps the hull (`emeo_mk1`) as the clearance body; the simple model
 (`emeo_mk1_simple`) is info only and is what the viewer shows (hull behind the "Video hull" toggle).
+
+## Measuring kit (`measure_kit.py`): hand measurements into the yaml
+
+The yaml uses **schema version 2** (header of `emeo_model.yaml`). In short: every number is either plain (source = the
+entry's `confidence`) or `{measured: x, video: y, assumed: z}`. The builder takes measured, else video, else assumed,
+and logs per feature what it used (`emeo_model --sources`, `emeo_simple_report.json → sources`). Measured lengths are
+never rescaled; video and assumed ones follow `scale.active`, so **import the body length first and switch to
+`active: caliper`**.
+
+- `posts:` are entries in their own right (24: 23 on rods + the strap-ring lug): `s`, `theta`, `standoff` (top of the
+  post above the tube surface), `d`, `ball`, `rod`. R1: a post without its own measured θ/r sits on its rod's video
+  line, so usually only its s gets measured.
+- Rods: `between: [post, post]`, `line:` (video KLT fit), optional `ends:`, `standoff:` (R2: one per rod). The old free
+  form (`s0 … r1`, `posts: auto`) still builds; the v1 yaml gives byte-identical meshes.
+- Arms: `type: arm`, `from:` / `points:` / `to:`, each `{ref: id, ds, dtheta, dr}` or `{s, theta, r | standoff}` (R5).
+- Discs and boxes may carry `outline:` (polygon in mm, x → neck, y → +θ, seen from outside) or `outline_file:`.
+- `shared:` groups (R3/R4/R6): one measured cup height / Ø per stack, pearl sizes, rod / post / ball / arm stock.
+- `circumference_at_s:` body stations (R7): measured OD (or strip circumference) corrects the profile locally.
+- `theta_reference:` θ₀ = thumb-rest screw centre, θ_calib 22.0 (video); +θ counterclockwise seen from the bottom.
+- `misc_measured:` readings that do not drive geometry yet (USB-C, drain, cap boss, fit test, weight, tenon).
+- `priority:` 1 / 2 / 3 per entry (measuring-kit review, 17 Nov 2026).
+
+```bash
+python -m tools.emeo_from_video.measure_kit all              # -> build/emeo_measure/sheet.pdf, sheet.csv, feature_map.pdf,
+                                                             #    angle_bands.pdf (+ map_pages/*.png previews)
+python -m tools.emeo_from_video.measure_kit bands --circ 131.5 --s 120   # degree band once a circumference is known
+python -m tools.emeo_from_video.measure_kit import build/emeo_measure/sheet.csv          # dry run: yaml diff
+python -m tools.emeo_from_video.measure_kit import build/emeo_measure/sheet.csv --write  # apply
+python -m tools.emeo_from_video.emeo_model --validate --sources                         # rebuild + check vs video
+python build.py --fit --viewer                                                          # parts + fit check + viewer
+```
+
+Workflow: **print → measure by session (S0 … S6) → fill the CSV → import (dry run, then --write) → rebuild →
+validate against the video.** The sheet has one row per reading, ordered by session; P1 rows have blind boxes A/B
+(+ C). Acceptance: A and B within 0.2 mm (caliper) / 0.5 mm (ruler) / 1 mm (strip), else the pair among A/B/C that
+agrees; triple rows (body length, ring OD) are averaged. Strip readings are corrected by the printed 100 mm check bar.
+Arcs become angles with the circumference measured at that height: θ = θ₀ + 360° · arc / C (the importer refuses an
+arc without a measured circumference). Only the θ₀ arcs are on the sheet (USB-C, drain, pearl_rh1): the video gives
+θ to about ±1 mm of arc, the strip ±1 mm, so the strip is for circumferences and the θ₀ registration.
+
+Zeros: **s = 0** is the plane touching the metal ring from below (the model's s = 0; the black cap boss sticks out
+~3 mm below it). **θ₀** = thumb-rest screw centre (θ_calib 22.0); +θ = counterclockwise seen from the bottom = to the
+left when the EMEO stands upright with the thumb rest facing you (thumb rest → low-key guard ≈ +86° → RH pearls
+≈ +214°). The sheet asks the owner to confirm that direction on the instrument.
+
+The feature map (`feature_map.pdf`) renders the model at calib 0/60/…/300° from the calib camera, three close-ups each,
+colour by kind, every post/rod/cup/touch/plate/arm labelled once (in the view where most of it is visible), next to
+the gold frame at the same angle; plus the bottom end from below with the θ scale and an index page. It contains
+video frames: it stays in `cad/build/`.
+

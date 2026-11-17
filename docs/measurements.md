@@ -40,14 +40,24 @@ Goal: replace every guess in `cad/components/catalog.yaml` with a caliper readin
 | Thumb rest, strap ring positions | Balance and hand clearance |
 | Weight of the assembled bell + electronics on the strap | Balance check (EMEO 1.7 kg + ~0.85 kg) |
 
-#### For the video reconstruction (`cad/tools/emeo_from_video/`, ranked)
-| What | Why |
-|---|---|
-| Body length without neck: flat bottom face of the metal ring → tenon end face (and once more incl. the black cap boss) | Best single scale reading (1763.5 px / 1788 px in the video); set `SCALE_OVERRIDE` in `calibrate.py`, rerun calibrate + reconstruct |
-| Bottom metal ring: max OD, height up to the step; tube OD just above the step | Scale cross-check; does the Nerd-Sniped socket (Ø57 pocket 15 mm deep, then Ø51) clear the ring bead? |
-| Neck tenon OD (neck removed) | Cleanest feature in the video (96 px), ±1 % scale check |
-| Bare-tube OD at ~100–130 mm and ~230 mm above the ring face | Confirms the profile (video gives ceilings only) |
-| Right-hand pearl touches: angle around the axis relative to the thumb rest | Sets `key_side_phi` (video: ~235° from the frame-0 view) |
+#### For the video reconstruction (`cad/tools/emeo_from_video/`): the measuring kit
+The keywork model (`cad/components/emeo_model.yaml`) is filled from a printed kit. Details:
+`cad/tools/emeo_from_video/README.md` → "Measuring kit".
+
+1. **Print** (generated into `cad/build/emeo_measure/`, run `python -m tools.emeo_from_video.measure_kit all` in `cad/`):
+   `sheet.pdf` (page 1 = how to measure, then one row per reading), `feature_map.pdf` (every ID on a model render next
+   to the matching video frame), `angle_bands.pdf` (mm strip 0–200 + 100 mm check bar, print at 100 %).
+2. **Measure by session**, not all at once: S0 strip check → S1 conflicts (body length ×3, ring and tube ODs) →
+   S2 fit test H + G, bottom cap, USB-C, drain, θ₀ arcs → S3 leg side s 0–200 → S4 weight, strap ring → S5 (P2) →
+   S6 (P3). Priority 1 rows get two blind readings (A, B; C only if they disagree).
+   Zeros: s = 0 is the plane touching the metal ring from below; θ₀ is the thumb-rest screw centre, +θ to your left
+   with the neck up.
+3. **Fill** `cad/build/emeo_measure/sheet.csv` (value_1/2/3 = boxes A/B/C, notes, measured_on).
+4. **Import**: `python -m tools.emeo_from_video.measure_kit import build/emeo_measure/sheet.csv` (dry run, prints the
+   yaml diff), then again with `--write`. Set `scale.active: caliper` once the body length is in.
+5. **Rebuild** and **validate** against the video: `python -m tools.emeo_from_video.emeo_model --validate --sources`
+   (IoU / precision / recall against the gold frames, 1 connected component, which value each field used), then
+   `python build.py --fit --viewer`.
 
 ## Desk tests before building in (record results in `docs/test-log.md`)
 
