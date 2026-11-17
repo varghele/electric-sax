@@ -49,6 +49,7 @@ canvas{display:block; touch-action:none}
 .toggle[aria-pressed=true]{border-color:var(--glow); color:var(--glow)}
 .note{color:var(--ink-dim); font-size:12px; line-height:1.4; margin:10px 2px 2px}
 #load{position:fixed; inset:0; display:grid; place-items:center; color:var(--ink-dim); font-size:15px}
+body.capture .head, body.capture .panel, body.capture .views{display:none}
 @media (max-width:640px){ .head{max-width:60vw} .head p{display:none} .panel{top:auto; bottom:calc(env(safe-area-inset-bottom,0px) + 74px); max-height:38vh} }
 </style>
 </head>
@@ -165,7 +166,9 @@ let ledOn = true;
 const ledBtn = document.getElementById('led');
 ledBtn.addEventListener('click', ()=>{ ledOn=!ledOn; ledBtn.setAttribute('aria-pressed', ledOn); groups.R.visible = ledOn && groups.D.visible; });
 const saxBtn = document.getElementById('sax'); let saxOn = true;
-saxBtn.addEventListener('click', ()=>{ saxOn=!saxOn; saxBtn.setAttribute('aria-pressed', saxOn); emeo.visible = saxOn; groups.S.visible = saxOn; });
+// EMEO = video hull when present, else the brass stand-in; S-bow rides along
+function setSax(on){ if(groups.EMEO) groups.EMEO.visible = on; else emeo.visible = on; groups.S.visible = on; }
+saxBtn.addEventListener('click', ()=>{ saxOn=!saxOn; saxBtn.setAttribute('aria-pressed', saxOn); setSax(saxOn); });
 
 // explode
 const ex = document.getElementById('ex');
@@ -195,6 +198,17 @@ window.addEventListener('resize', resize); resize();
 go('q', true);
 if(innerWidth < 640){ camera.position.multiplyScalar(1.35); }
 document.getElementById('load').remove();
+// hook for build.py --gif (headless frame capture); harmless in normal use
+window.esaxViewer = {
+  explode(s){ ex.value = s; explode(s); },
+  view(pos, tgt){ anim = null; camera.position.set(...pos); controls.target.set(...tgt); controls.update(); },
+  capture(on){ document.body.classList.toggle('capture', on); resize(); },
+  render(){ controls.update(); renderer.render(scene, camera); },
+  sax(on){ setSax(on); },
+  bounds(){ const b = new THREE.Box3(); for(const id in groups){ if(groups[id].visible) b.expandByObject(groups[id]); }
+    if(emeo.visible) b.expandByObject(emeo); return {min: b.min.toArray(), max: b.max.toArray(), fov: camera.fov, aspect: camera.aspect}; },
+  views: Object.fromEntries(Object.entries(views).map(([k, v]) => [k, {pos: v.pos.toArray(), tgt: v.tgt.toArray()}])),
+};
 function loop(now){
   if(anim){ const u = Math.min(1, (now-anim.t0)/900), e = u<.5 ? 4*u*u*u : 1-Math.pow(-2*u+2,3)/2;
     camera.position.lerpVectors(anim.p0, anim.v.pos, e); controls.target.lerpVectors(anim.q0, anim.v.tgt, e); if(u>=1) anim=null; }

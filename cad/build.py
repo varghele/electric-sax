@@ -4,6 +4,7 @@
     python build.py            # all parts -> build/  (+ report.json)
     python build.py --viewer   # also build/viewer.html (interactive 3D preview)
     python build.py --fit      # also run the component clearance check (components/*.yaml)
+    python build.py --gif      # also docs/img/exploded.gif + .png for the README (implies --viewer)
     python build.py --only A_collar_bow F_hole_gauge
 
 Run from the cad/ folder. Takes ~1-2 min for a full build.
@@ -23,6 +24,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--viewer', action='store_true', help='write build/viewer.html')
     ap.add_argument('--fit', action='store_true', help='run the component fit check')
+    ap.add_argument('--gif', action='store_true', help='render docs/img/exploded.gif/.png (implies --viewer)')
     ap.add_argument('--only', nargs='*', help='export only these parts')
     a = ap.parse_args()
 
@@ -51,9 +53,13 @@ def main():
         (BUILD / 'fit_report.txt').write_text('\n'.join(lines) + '\n')
         if problems:
             print(f'\n{problems} fit problem(s).')
-    if a.viewer:
+    if a.viewer or a.gif:
         from esax.viewer import build_viewer
         print('viewer ->', build_viewer(BUILD, BUILD / 'viewer.html'))
+    if a.gif:
+        from esax.gif import render_images
+        for f in render_images(BUILD / 'viewer.html', HERE.parent / 'docs' / 'img'):
+            print('image  ->', f, f'({f.stat().st_size // 1024} kB)')
 
 
 if __name__ == '__main__':

@@ -35,7 +35,10 @@ python build.py                 # all parts -> build/, report.json
 python build.py --fit           # + component clearance check (fit_report.txt, proxies.stl)
 python build.py --viewer        # + build/viewer.html (three.js, self-contained)
 python build.py --only F_hole_gauge
+python build.py --gif           # + docs/img/exploded.gif/.png via headless Chromium (~1.5 min)
 ```
+
+`docs/img/exploded.gif` and `.png` are the README images and *are* committed (unlike `cad/build/`). Rerun `--gif` after a geometry change that alters how the assembly looks. `viewer/template.html` exposes `window.esaxViewer` for this – keep it in sync if you change the viewer. The images show the video-reconstructed EMEO hull when `cad/build/emeo_scan/emeo_hull.stl` exists (run `cad/tools/emeo_from_video` first), otherwise the brass stand-in – render with the hull so the committed images stay consistent.
 
 Baseline volumes (cm³) after the 17 Nov 2026 import – a change elsewhere shouldn't move these unexpectedly:
 A 165.3 · B 123.3 · C 159.1 · D 58.2 · E 14.9 · F 16.4 · H 35.5

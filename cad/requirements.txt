@@ -8,3 +8,6 @@ fast_simplification
 lxml
 pyyaml
 rtree
+# only for build.py --gif (README images); also run: python -m playwright install chromium
+playwright
+pillow
