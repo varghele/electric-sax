@@ -5,6 +5,9 @@
 #   rot: degrees the proxy body is turned about the panel normal.
 #   MUST match the cutouts in esax/bell.py – the fit check warns if a hole is missing.
 #
+# reference: non-printed bodies already in the global frame (catalog proxy kind `mesh`). Skipped when the
+#   mesh file is missing; overlaps are printed as info and don't count as fit problems.
+#
 # internal: free-placed parts (electronics sled). pos = centre in the global frame (mm),
 #   x_axis / z_axis = where the proxy's own x and z axes point. Filled in once the sled is designed.
 
@@ -19,3 +22,6 @@ panel:
 internal: []
   # example (fill in once measured):
   # - {id: battery_1, part: keystone_1047, pos: [-116, -40, 0], x_axis: [0, 1, 0], z_axis: [1, 0, 0]}
+
+reference:
+  - {id: emeo_video, part: emeo_mk1}   # build/emeo_scan/emeo_hull.stl from tools/emeo_from_video (confidence: video)

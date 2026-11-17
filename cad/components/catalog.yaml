@@ -7,6 +7,8 @@
 #   photo      – estimated from product photos
 #   derived    – inferred from another model (e.g. Nerd-Sniped's clamp)
 #   unknown    – placeholder; must be measured
+#   video      – reconstructed from the manufacturer's promo spin video (tools/emeo_from_video);
+#                clearance only, never drives final CAD. Kept under `video_estimates:`, never in `dims`.
 #
 # When you measure a part: update `dims`, set `confidence: measured`, add the date to `measured_on`,
 # and clear the fields you covered from `to_measure`. Proxy shapes for fit checks come from `proxy`.
@@ -16,6 +18,8 @@
 #   cyl:    d, h
 #   panel:  flange [w, h, t] in front of the panel, body [w, h, depth] behind it, hole d
 #   ring:   od, id, h
+#   mesh:   path (relative to cad/) of a mesh already in the global frame; listed under `reference:` in
+#           layout.yaml, skipped silently if the file doesn't exist (e.g. no video on a fresh clone)
 
 parts:
 
@@ -35,6 +39,31 @@ parts:
       - lowest key / key guard: height above the bottom end and how far it protrudes
       - thumb rest and strap ring positions
       - length without neck
+    # Envelope from the promo spin video (build/emeo_scan/, generated, not committed). Keys included.
+    proxy: {kind: mesh, path: build/emeo_scan/emeo_hull.stl, confidence: video}
+    video_estimates:
+      confidence: video
+      source: tools/emeo_from_video/reconstruct.py -> build/emeo_scan/recon_report.json, profile.csv
+      scale_mm_per_px: 0.2968        # calib.json; set from bottom_od 57.0 (derived) -> circular. UPPER BOUND:
+                                     # body comes out 523 mm vs 500 mm product; 0.28-0.29 fits better.
+      # px values are scale-free; mm = px * scale. Radii about the tube's own axis (through the tenon,
+      # parallel to the spin axis). Every r below s ~465 mm is a CEILING on the bare tube (keys/guards
+      # never clear the silhouette): the real tube is this size or smaller, never larger.
+      length_rim_to_tenon_end: {mm: 523.4, px: 1763.5}
+      bottom_centre_boss_below_rim: {mm: 6.1}
+      r_tube_s5_14mm:    {mm: 26.2, px: 88.2, note: ceiling; catalog derived 28.5}
+      r_tube_s100_130mm: {mm: 23.3, px: 78.6, note: ceiling; catalog derived 25.25}
+      r_tube_s210_255mm: {mm: 20.3, px: 68.2, note: ceiling, range 17.4-21.6}
+      r_neck_tenon:      {mm: 13.7, px: 46.1, note: clean cylinder, best-supported number in the video}
+      tube_axis_offset_from_spin_axis: {mm: 1.75, px: 5.9, note: measured at the tenon}
+      tube_axis_tilt: {value: 0, confidence: unknown, note: assumed; bottom anchor ill-conditioned}
+      notes: >
+        Masks may be 1-3 px fat (radii biased outward by up to ~0.9 mm). Carved and profiled with the
+        mirror-union rule (a view only carves where its opposite view agrees) so one-sided false gaps
+        from reflections don't cut grooves. Key side (rotation about Y): pearl touches face the camera
+        at calib angle ~235 deg (faces tilted ~30 deg from radial); mapped to phi 270 (audience) by
+        default - that mapping is unverified. Hull: conservative except thin rods (k=3, 0.3 mm voxels);
+        reprojection IoU mean 0.963 over 110 views.
 
   s_bow_v3:
     name: S-bow (own design, printed)

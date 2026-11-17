@@ -1,0 +1,6 @@
+# extra deps for tools/emeo_from_video (on top of cad/requirements.txt); ffmpeg must be on PATH
+opencv-python-headless
+scikit-image
+scipy
+matplotlib
+numba

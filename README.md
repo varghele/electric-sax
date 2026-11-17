@@ -17,6 +17,7 @@ cad/                 parametric CAD (Python: trimesh + manifold3d)
   esax/              geometry: geom.py (sweep + hex profile), bell.py (all parts), components.py (fit check), viewer.py
   components/        catalog.yaml (dimensions of every bought part + confidence), layout.yaml (where they sit)
   vendor/            third-party / pre-existing meshes (Nerd-Sniped clamp, own S-bow)
+  tools/emeo_from_video/  EMEO reference mesh from the emeo.music spin video (data stays in cad/build/)
   viewer/            three.js preview template
 firmware/led-ring/   XIAO RP2040 CircuitPython code for the logo LED ring
 pi/                  Zynthian setup, EEPROM/config snippets, INA219 battery monitor

@@ -41,7 +41,11 @@ def main():
 
     if a.fit:
         from esax.components import fit_report, export_proxies
-        lines, problems = fit_report({k: parts[k] for k in ('A_collar_bow', 'B_leg_controls', 'C_bell_rim')})
+        from esax.geom import to_man
+        import trimesh
+        G = to_man(trimesh.load(BUILD / 'G_clamp_half_NerdSniped.stl'))   # info only (reference bodies)
+        lines, problems = fit_report({k: parts[k] for k in ('A_collar_bow', 'B_leg_controls', 'C_bell_rim')},
+                                     info_parts={'G_clamp_half': G})
         print('\n'.join(lines))
         export_proxies(BUILD)
         (BUILD / 'fit_report.txt').write_text('\n'.join(lines) + '\n')

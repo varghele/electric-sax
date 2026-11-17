@@ -40,6 +40,15 @@ Goal: replace every guess in `cad/components/catalog.yaml` with a caliper readin
 | Thumb rest, strap ring positions | Balance and hand clearance |
 | Weight of the assembled bell + electronics on the strap | Balance check (EMEO 1.7 kg + ~0.85 kg) |
 
+#### For the video reconstruction (`cad/tools/emeo_from_video/`, ranked)
+| What | Why |
+|---|---|
+| Body length without neck: flat bottom face of the metal ring → tenon end face (and once more incl. the black cap boss) | Best single scale reading (1763.5 px / 1788 px in the video); set `SCALE_OVERRIDE` in `calibrate.py`, rerun calibrate + reconstruct |
+| Bottom metal ring: max OD, height up to the step; tube OD just above the step | Scale cross-check; does the Nerd-Sniped socket (Ø57 pocket 15 mm deep, then Ø51) clear the ring bead? |
+| Neck tenon OD (neck removed) | Cleanest feature in the video (96 px), ±1 % scale check |
+| Bare-tube OD at ~100–130 mm and ~230 mm above the ring face | Confirms the profile (video gives ceilings only) |
+| Right-hand pearl touches: angle around the axis relative to the thumb rest | Sets `key_side_phi` (video: ~235° from the frame-0 view) |
+
 ## Desk tests before building in (record results in `docs/test-log.md`)
 
 - [ ] H2MIDI on 9 V DC with EMEO on USB-A and Pi on USB-C at the same time: MIDI reaches both DIN and Zynthian.

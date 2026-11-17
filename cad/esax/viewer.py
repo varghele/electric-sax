@@ -45,6 +45,10 @@ def build_viewer(build_dir: Path, out_html: Path):
     # the player's own S-bow on top of the EMEO
     sb = trimesh.load(HERE / 'vendor' / 's-bow' / 's_bow_v3.3mf', force='mesh')
     sb.apply_translation([0, 482.6, 0]); meshes['S'] = _pack(sb, 10000)
+    # optional: EMEO envelope reconstructed from the promo video (tools/emeo_from_video), global frame
+    from .components import reference_meshes
+    for rid, part, m in reference_meshes():
+        meshes['EMEO'] = _pack(m, 60000)
     # LED ring glow just in front of the cover skin
     ring = trimesh.creation.annulus(r_min=17, r_max=22, height=0.4, sections=64)
     Tr = np.eye(4); Tr[:3, 0] = Ne; Tr[:3, 1] = Be; Tr[:3, 2] = te; Tr[:3, 3] = pe + te * (P['rim_plate'] + 0.35)

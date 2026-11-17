@@ -120,6 +120,9 @@ const tube = new THREE.Mesh(new THREE.CylinderGeometry(25.5, 28, 470, 64), brass
   const pearl = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.5, 2, 24), white); pearl.rotation.x = Math.PI/2; pearl.position.set(0, y, 32.2); emeo.add(pearl);
 });
 const rec = new THREE.Mesh(new THREE.CylinderGeometry(9, 12, 20, 32), brass); rec.position.set(0, 465, 0); emeo.add(rec);
+// video-reconstructed EMEO envelope (build/emeo_scan/emeo_hull.stl, confidence "video") replaces the stand-in when present
+if(D.meshes.EMEO){ emeo.visible = false;
+  addMesh('EMEO', new THREE.MeshStandardMaterial({color:0xc19a4b, roughness:0.4, metalness:0.6, transparent:true, opacity:0.55})); }
 
 // hardware stand-ins on the pads
 const hwGroup = new THREE.Group(); groups['B'].add(hwGroup);
