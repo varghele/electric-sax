@@ -4,6 +4,7 @@
     cd cad && python -m tools.emeo_from_video.measure_kit sheet               # sheet.pdf + sheet.csv
     cd cad && python -m tools.emeo_from_video.measure_kit map                 # feature_map.pdf (+ PNG pages)
     cd cad && python -m tools.emeo_from_video.measure_kit strip               # angle_bands.pdf: mm strips + 100 mm check bar
+    cd cad && python -m tools.emeo_from_video.measure_kit targets             # photo_targets.pdf: ChArUco cards + marker bands
     cd cad && python -m tools.emeo_from_video.measure_kit bands --circ 131.5 [--s 120]   # degree band for a circumference
     cd cad && python -m tools.emeo_from_video.measure_kit import sheet.csv [--write] [--date 2026-11-20]
 
@@ -31,8 +32,10 @@ CALIB = SCAN / 'calib.json'
 
 TOL = dict(caliper=0.2, ruler=0.5, strip=1.0, tape=1.0, scale=5.0)
 SESSIONS = {
-    'S0': ('S0 – strip check', 'Print angle_bands.pdf at 100 % ("actual size", no fit-to-page). Measure the 100 mm check '
-                               'bar with the caliper before cutting the strips.'),
+    'S0': ('S0 – print check', 'Print angle_bands.pdf and photo_targets.pdf (A4 portrait; the even pages are blank '
+                               'backs for double-sided printers). If the printer shrinks the page that is fine: caliper '
+                               'the check bars and cards here before cutting, the readings correct for it. The photo '
+                               'targets are only needed for parts you photograph instead of measuring.'),
     'S1': ('S1 – conflicts: length and diameters', 'The scale of the whole model and the tube diameter in the bottom '
                                '200 mm (video says r 20 or r 24). Body length three times, independently.'),
     'S2': ('S2 – fit test H + G, bottom cap, θ₀', 'Seat the printed collar fit test H (with clamp half G) on the EMEO. '
@@ -45,7 +48,7 @@ SESSIONS = {
     'S6': ('S6 – completeness (P3)', 'LH stack, upper cups, upper rods. Only if time allows.'),
 }
 AREAS = ['bottom end / cap / ring', 'bottom 200 mm stack', 'right hand', 'left hand', 'thumb / octave',
-         'palm / side keys', 'upper body / neck socket', 'kit']
+         'palm / side keys', 'upper body / neck socket', 'kit', 'photo targets']
 AREA = {}
 for i in ['bottom_cap', 'st_ring', 'st_step', 'st_H', 'usbc', 'drain', 'cap', 'fit', 'body.ring_height']:
     AREA[i] = 'bottom end / cap / ring'
@@ -122,9 +125,29 @@ def readings(P, ctx):
         return 2 * ctx.rtube(float(EM.resolve(st[i]['s'], 'measured')[0]))
 
     # ---- S0
-    add('S0', 'kit', 'check_bar', 'Printed 100 mm check bar on the strip sheet (should read 100.0; the importer '
-        'corrects strip readings by 100 / reading)', 'caliper', 100.0, 'print', apply=['misc', 'strip_check_bar'], pr=1,
-        mode='single', area='kit')
+    add('S0', 'kit', 'check_bar', 'Strip page (angle_bands.pdf): the 100 mm check bar running DOWN the page, beside '
+        'the strips (100.0 if the printer did not scale; the importer corrects strip readings by 100 / reading)',
+        'caliper', 100.0, 'print', apply=['misc', 'strip_check_bar'], pr=1, mode='single', area='kit')
+    add('S0', 'kit', 'check_bar_x', 'Strip page: the 100 mm bar ACROSS the page bottom (shows whether the printer '
+        'squashes one direction more than the other)', 'caliper', 100.0, 'print', apply=['misc', 'strip_check_bar_x'],
+        pr=2, mode='single', area='kit')
+    pt = 'photo targets'
+    add('S0', 'kit', 'card_w', 'Big photo card (photo_targets.pdf): width of the black-and-white pattern, 7 squares '
+        '(should read 105.0)', 'caliper', 105.0, 'print', apply=['misc', 'photo_card_w'], pr=1, mode='single', area=pt)
+    add('S0', 'kit', 'card_h', 'Big photo card: height of the pattern, 5 squares (should read 75.0)', 'caliper', 75.0,
+        'print', apply=['misc', 'photo_card_h'], pr=1, mode='single', area=pt)
+    add('S0', 'kit', 'band_check', 'Band A (photo_targets.pdf, sheet 2): its own scale from the red 0 line to the 100 '
+        'mark (should read 100.0; corrects the band readings for printer scaling)', 'caliper', 100.0, 'print',
+        apply=['misc', 'band_check'], pr=1, mode='single', area=pt)
+    for b, where, pr, est_c in (('band_a', 'lower edge on the step just above the metal ring', 1, est_station('st_step')),
+                                ('band_b', 'at a bare spot higher up (e.g. s ≈ 330), optional', 2, est_station('st_330'))):
+        B = b[-1].upper()
+        add('S0', b, 's_low', f'Marker band {B} taped round the tube, {where}: s of the band\'s lower edge (from the '
+            's = 0 ring face)', 'ruler', None, apply=['misc', f'{b}_s_low'], pr=pr, mode='single', area=pt)
+        add('S0', b, 'circ', f'Band {B}: scale reading where the red 0 line meets the band after one turn '
+            '(= circumference there)', 'strip', math.pi * est_c, apply=['misc', f'{b}_circ'], pr=pr, area=pt)
+        add('S0', b, 'zero', f'Band {B}: scale reading at the θ₀ line (thumb-rest screw centre); 0 if the red line sits '
+            'on θ₀', 'strip', 0.0, apply=['misc', f'{b}_zero'], pr=pr, mode='single', area=pt)
     # ---- S1
     L0 = P['scale']['body_length_ref_mm']
     add('S1', 'body', 'length', 'Body length WITHOUT neck: s = 0 plane (metal ring face) → top face of the neck socket. '
@@ -464,6 +487,12 @@ def html_to_pdf(html_path, pdf_path, landscape=False):
         pg.goto(Path(html_path).resolve().as_uri())
         pg.pdf(path=str(pdf_path), prefer_css_page_size=True, print_background=True, landscape=landscape)
         b.close()
+    # Chromium rounds A4 to 594.96 × 841.92 pt; some print drivers then treat it as "not A4" and fit it to the
+    # page. Write the exact A4 box (same string length, so the xref offsets stay valid).
+    raw = Path(pdf_path).read_bytes()
+    for a_, b_ in ((b'594.95996 841.91998', b'595.27559 841.88977'), (b'841.91998 594.95996', b'841.88977 595.27559')):
+        raw = raw.replace(b'/MediaBox [0 0 ' + a_ + b']', b'/MediaBox [0 0 ' + b_ + b']')
+    Path(pdf_path).write_bytes(raw)
 
 
 def cmd_sheet(a):
@@ -479,13 +508,21 @@ def cmd_sheet(a):
 
 
 # ------------------------------------------------------------------------------------- strips / bands
-STRIP_CSS = """
-@page { size: A4 landscape; margin: 0; }
+# Print layout: portrait A4 at exactly 210 × 297 mm, each printed page followed by a blank page (duplex printers
+# then leave the backs empty, so cutting never cuts through anything), 8+ mm gaps between parts, and everything
+# long running down the page. Printers that always fit to page shrink the print a little, possibly differently in
+# x and y: every long part runs in y and each page carries a 100 mm bar in y (plus one in x), so the caliper
+# reading of the bar gives the correction (the importer divides strip readings by it).
+PRINT_CSS = """
+@page { size: 210mm 297mm; margin: 0; }
 body { margin: 0; font-family: 'DejaVu Sans', sans-serif; }
-.page { width: 297mm; height: 210mm; position: relative; page-break-after: always; overflow: hidden; }
-.t { position: absolute; left: 12mm; top: 7mm; font-size: 8pt; width: 273mm; line-height: 1.3; }
+.page { width: 210mm; height: 297mm; position: relative; page-break-after: always; overflow: hidden; }
+.t { position: absolute; left: 18mm; top: 14mm; font-size: 7.6pt; width: 174mm; line-height: 1.3; }
+.back { position: absolute; left: 0; width: 210mm; top: 145mm; text-align: center; font-size: 7pt; color: #bbb; }
 svg { position: absolute; left: 0; top: 0; }
 """
+PAGE_TOP = 50.0             # content starts below the title block
+PAGE_BOTTOM = 283.0
 
 
 def _scale_strip(x0, y0, L, h, start=0.0, label=None, deg=None):
@@ -518,60 +555,92 @@ def _scale_strip(x0, y0, L, h, start=0.0, label=None, deg=None):
         g.append(f'<text x="{x0 + 1}" y="{y0 + h - 0.9}" font-size="2.0" fill="#555">{html.escape(label)}</text>')
     return '\n'.join(g)
 
+def check_bars(x=18.0, y=PAGE_TOP, label='this page'):
+    """100 mm bar running down the page at x (the one the readings use) + a 100 mm bar across the page bottom."""
+    v = (f'<rect x="{x}" y="{y}" width="4" height="100" fill="#000"/>'
+         f'<line x1="{x - 2}" y1="{y}" x2="{x + 6}" y2="{y}" stroke="#000" stroke-width="0.2"/>'
+         f'<line x1="{x - 2}" y1="{y + 100}" x2="{x + 6}" y2="{y + 100}" stroke="#000" stroke-width="0.2"/>'
+         f'<text transform="translate({x + 8.5},{y}) rotate(90)" font-size="2.8">↕ 100.0 mm check bar ({label}, '
+         f'along the strips): caliper it, enter it in S0</text>')
+    yb = PAGE_BOTTOM + 3
+    h = (f'<rect x="18" y="{yb}" width="100" height="3" fill="#000"/>'
+         f'<line x1="18" y1="{yb - 1.5}" x2="18" y2="{yb + 4.5}" stroke="#000" stroke-width="0.2"/>'
+         f'<line x1="118" y1="{yb - 1.5}" x2="118" y2="{yb + 4.5}" stroke="#000" stroke-width="0.2"/>'
+         f'<text x="121" y="{yb + 2.6}" font-size="2.6">↔ 100.0 mm across (only to see whether the printer squashes)</text>')
+    return v + h
 
-def _strip_pages(L, h, n_per_page, label, deg=None, title=''):
-    """pages of identical strips of total length L; split in 2 parts with an overlap mark when L > 270 mm."""
-    W = 270.0
-    parts = [(0.0, L)] if L <= W else [(0.0, L / 2 + 10), (L / 2 - 10, L)]
-    svgs = []
-    y = 38.0
-    body = []
-    n_per_page = n_per_page if len(parts) == 1 else max(1, n_per_page // 2)
-    for j in range(n_per_page):
+
+def _vertical(x, y, inner, w):
+    """place a group drawn along +x (0..L, 0..w) so that it runs down the page from (x, y), w mm wide."""
+    return f'<g transform="translate({x + w},{y}) rotate(90)">{inner}</g>'
+
+
+def _vstrips(L, h, label, deg=None, x0=34.0, n_max=7):
+    """vertical strips of total length L, side by side; split in 2 parts with an overlap mark when too long."""
+    room = PAGE_BOTTOM - PAGE_TOP
+    parts = [(0.0, L)] if L <= room else [(0.0, L / 2 + 10), (L / 2 - 10, L)]
+    pitch = h + 9.0
+    n = max(1, int((192 - x0 - h) // pitch) + 1)
+    n = min(n, n_max) // len(parts) * len(parts)
+    g, x = [], x0
+    for j in range(n // len(parts)):
         for pi, (a, b) in enumerate(parts):
-            seg_len = b - a
-            if deg is None:
-                start = a
-                body.append(_scale_strip(13.5, y, seg_len, h, start, f'{label} – part {pi + 1}/{len(parts)}' if len(parts) > 1 else label))
-            else:
-                start = a / deg * 360.0
-                body.append(_scale_strip(13.5, y, seg_len, h, start, f'{label} – part {pi + 1}/{len(parts)}' if len(parts) > 1 else label, deg=deg))
+            lab = f'{label} – part {pi + 1}/{len(parts)}' if len(parts) > 1 else label
+            start = a if deg is None else a / deg * 360.0
+            inner = _scale_strip(0, 0, b - a, h, start, lab, deg=deg)
             if len(parts) > 1:      # overlap mark: glue part 2 so its mark lies on part 1's mark
-                xm = 13.5 + ((L / 2 + 10 - 10) - a if pi == 0 else (L / 2) - a)
-                body.append(f'<path d="M{xm:.2f},{y + h} l-1.5,2.5 l3,0 z" fill="#c00"/>'
-                            f'<text x="{xm + 2:.2f}" y="{y + h + 2.5}" font-size="2.2" fill="#c00">overlap mark – glue parts here</text>')
-            y += h + 6.5
-    svgs.append('\n'.join(body))
-    return svgs
+                xm = (L / 2) if pi == 0 else 10.0
+                inner += (f'<path d="M{xm:.2f},{h} l-1.5,2.5 l3,0 z" fill="#c00"/>'
+                          f'<text x="{xm + 2:.2f}" y="{h + 2.5}" font-size="2.2" fill="#c00">overlap mark</text>')
+            g.append(_vertical(x, PAGE_TOP, inner, h))
+            x += pitch
+    return '\n'.join(g)
 
 
-def strip_html(pages):
-    H = [f'<!doctype html><html><head><meta charset="utf-8"><style>{STRIP_CSS}</style></head><body>']
-    for title, svg in pages:
+# The owner's university printer always fits the page to its printable area: a 200 mm band came out 192 mm
+# (2026-11-27). The print is pre-scaled by 1 / PRINTER_SCALE about the page centre so it comes out at true size
+# there; --printer-scale 1 gives an unscaled print. The check bars / card readings still correct any residual.
+PRINTER_SCALE = [0.96, 0.96]        # measured [x, y] print size / nominal; x assumed = y until measured
+
+
+def print_html(pages, backs=True):
+    """pages: [(title html, svg in mm on a 210 × 297 page)]; a blank back page after each page."""
+    H = [f'<!doctype html><html><head><meta charset="utf-8"><style>{PRINT_CSS}</style></head><body>']
+    kx, ky = 1 / PRINTER_SCALE[0], 1 / PRINTER_SCALE[1]
+    tf = f'translate(105,148.5) scale({kx:.5f},{ky:.5f}) translate(-105,-148.5)'
+    note = ('' if (kx, ky) == (1, 1) else
+            f'<text x="105" y="8" font-size="2.3" fill="#888" text-anchor="middle">pre-scaled × {kx:.4f} / {ky:.4f} '
+            f'(x / y) for a printer that prints at {PRINTER_SCALE[0] * 100:.1f} / {PRINTER_SCALE[1] * 100:.1f} %; on a '
+            f'printer at true 100 % this page comes out too large</text>')
+    for i, (title, svg) in enumerate(pages):
         H.append(f'<div class="page"><div class="t">{title}</div>'
-                 f'<svg width="297mm" height="210mm" viewBox="0 0 297 210" xmlns="http://www.w3.org/2000/svg">{svg}</svg></div>')
+                 f'<svg width="210mm" height="297mm" viewBox="0 0 210 297" xmlns="http://www.w3.org/2000/svg">'
+                 f'<g transform="{tf}">{svg}</g>{note}</svg></div>')
+        if backs:
+            H.append(f'<div class="page"><div class="back">back of sheet {i + 1} – intentionally blank</div></div>')
     H.append('</body></html>')
     return '\n'.join(H)
 
 
-CHECK_BAR = ('<g><rect x="13.5" y="24" width="100" height="5" fill="#000"/>'
-             '<line x1="13.5" y1="22" x2="13.5" y2="31" stroke="#000" stroke-width="0.2"/>'
-             '<line x1="113.5" y1="22" x2="113.5" y2="31" stroke="#000" stroke-width="0.2"/>'
-             '<text x="118" y="28.5" font-size="3">← 100.0 mm check bar: measure with the caliper (sheet row S0). '
-             'If it is not 100.0 ± 0.3, reprint at 100 % / "actual size".</text></g>')
+def print_pdf(name, pages):
+    (OUT / f'{name}.html').write_text(print_html(pages))
+    html_to_pdf(OUT / f'{name}.html', OUT / f'{name}.pdf')
+    print(OUT / f'{name}.pdf')
+
+
+PRINT_NOTE = ('Made for a printer that shrinks the page to fit (see the grey note at the top); any remaining '
+              'difference is fine, the check bars measure it. '
+              'Odd pages carry the print; the even pages are blank backs for double-sided printers.')
 
 
 def cmd_strip(a):
     OUT.mkdir(parents=True, exist_ok=True)
-    title = ('<b>EMEO measuring strips (a): plain mm scale 0–200.</b> Print at 100 % ("actual size", no fit to page) on '
-             'A4 landscape; cut along the outer lines. Use: circumference = wrap once around the tube at a height s, read '
-             'where the 0 meets the scale; arc = 0 on the θ₀ line (thumb-rest screw), wrap in +θ direction (to your LEFT, '
-             'neck up), read at the feature centre. Note s of the wrap. Thin paper: the strip adds ~0.3 mm to a '
-             'circumference (negligible).')
-    pages = [(title, CHECK_BAR + _strip_pages(200.0, 14.0, 7, 'EMEO strip 0–200 mm')[0])]
-    (OUT / 'angle_bands.html').write_text(strip_html(pages))
-    html_to_pdf(OUT / 'angle_bands.html', OUT / 'angle_bands.pdf', landscape=True)
-    print(OUT / 'angle_bands.pdf')
+    title = ('<b>EMEO measuring strips: plain mm scale 0–200.</b> ' + PRINT_NOTE + ' Caliper the vertical 100 mm '
+             'bar (sheet row kit.check_bar). Cut along the outer lines. Use: circumference = wrap once around the '
+             'tube at a height s, read where the 0 meets the scale; arc = 0 on the θ₀ line (thumb-rest screw), wrap in '
+             '+θ direction (to your LEFT, neck up), read at the feature centre. Note s of the wrap.')
+    OUT.joinpath('angle_bands.html').unlink(missing_ok=True)
+    print_pdf('angle_bands', [(title, check_bars(label='strip page') + _vstrips(200.0, 14.0, 'EMEO strip 0–200 mm'))])
 
 
 def cmd_bands(a):
@@ -580,12 +649,102 @@ def cmd_bands(a):
     lab = f'EMEO degree band, circumference {C:.1f} mm' + (f' at s = {a.s:g}' if a.s is not None else '')
     title = (f'<b>{html.escape(lab)}.</b> 0° on the θ₀ line (thumb-rest screw), wrap in +θ direction (to your LEFT, neck '
              f'up). Degrees are θ<sub>meas</sub> (θ<sub>calib</sub> = θ<sub>meas</sub> + θ₀). Valid only at the height where '
-             f'the circumference was measured. Print at 100 %, check the 100 mm bar.')
-    pages = [(title, CHECK_BAR + _strip_pages(C, 14.0, 7, lab, deg=C)[0])]
-    name = f'angle_band_{C:.1f}'.replace('.', '_')
-    (OUT / f'{name}.html').write_text(strip_html(pages))
-    html_to_pdf(OUT / f'{name}.html', OUT / f'{name}.pdf', landscape=True)
-    print(OUT / f'{name}.pdf')
+             f'the circumference was measured. ' + PRINT_NOTE + ' If the bar does not read 100.0 ± 0.3, the degrees '
+             f'are off by the same factor: tell Claude the reading and it makes a corrected band.')
+    print_pdf(f'angle_band_{C:.1f}'.replace('.', '_'), [(title, check_bars(label='band page') + _vstrips(C, 14.0, lab, deg=C))])
+
+
+# ------------------------------------------------------------------------------------- photo targets
+# ArUco/ChArUco targets for photo measurements. Geometry in mm; band frame: u along the band from its 0 line,
+# v up from the band's lower edge (band worn with the scale edge toward the neck). Kept here so the photo
+# analysis reads the same numbers (photo_targets.json is written next to the PDF).
+ARUCO_DICT = 'DICT_4X4_250'
+TARGETS = dict(
+    card=dict(kind='charuco', squares=[7, 5], square=15.0, marker=11.0, ids=list(range(0, 17))),
+    mini_1=dict(kind='charuco', squares=[5, 4], square=8.0, marker=6.0, ids=list(range(40, 50))),
+    mini_2=dict(kind='charuco', squares=[5, 4], square=8.0, marker=6.0, ids=list(range(50, 60))),
+    mini_3=dict(kind='charuco', squares=[5, 4], square=8.0, marker=6.0, ids=list(range(60, 70))),
+    band_a=dict(kind='band', length=200.0, height=22.5, marker=10.0, u=[8.0 + 14 * i for i in range(14)],
+                v=[2.0, 12.0], ids=list(range(100, 114))),
+    band_b=dict(kind='band', length=200.0, height=22.5, marker=10.0, u=[8.0 + 14 * i for i in range(14)],
+                v=[2.0, 12.0], ids=list(range(120, 134))),
+)
+PX_MM = 24          # raster for the ChArUco boards: 11 mm and 6 mm markers -> whole pixels per bit
+
+
+def _aruco():
+    import cv2
+    return cv2, cv2.aruco.getPredefinedDictionary(getattr(cv2.aruco, ARUCO_DICT))
+
+
+def _charuco_svg(t, x0, y0, title, short=False):
+    import base64
+    cv2, d = _aruco()
+    nx, ny = t['squares']
+    b = cv2.aruco.CharucoBoard((nx, ny), t['square'], t['marker'], d, np.array(t['ids']))
+    w, h = nx * t['square'], ny * t['square']
+    img = b.generateImage((int(w * PX_MM), int(h * PX_MM)), marginSize=0, borderBits=1)
+    png = base64.b64encode(cv2.imencode('.png', img)[1].tobytes()).decode()
+    m = 4.0
+    ids = f'ids {t["ids"][0]}–{t["ids"][-1]}'
+    l1 = f'{html.escape(title)} · {ids}' if short else f'{html.escape(title)}: {nx} × {ny} squares of {t["square"]:.1f} mm, {ids}'
+    return (f'<rect x="{x0 - m}" y="{y0 - m}" width="{w + 2 * m}" height="{h + 2 * m}" fill="none" stroke="#999" '
+            f'stroke-width="0.15" stroke-dasharray="1.5 1"/>'
+            f'<image x="{x0}" y="{y0}" width="{w}" height="{h}" preserveAspectRatio="none" style="image-rendering:pixelated" '
+            f'href="data:image/png;base64,{png}"/>'
+            f'<text x="{x0}" y="{y0 + h + m + 3.4}" font-size="2.5">{l1}</text>'
+            f'<text x="{x0}" y="{y0 + h + m + 6.8}" font-size="2.5"><tspan font-weight="bold">{w:.1f} × {h:.1f} mm</tspan>'
+            f'{"" if short else " (caliper check)"}</text>')
+
+
+def _band_inner(t):
+    """band drawn along +x at the origin (band frame: u = x, v = H - y)."""
+    cv2, d = _aruco()
+    L, H, ms = t['length'], t['height'], t['marker']
+    g = [_scale_strip(0, 0, L, H)]
+    g.append(f'<rect x="-0.3" y="0" width="0.8" height="{H}" fill="#c00"/>'
+             f'<text x="-1.5" y="{H / 2 + 1}" font-size="2.6" fill="#c00" text-anchor="end">θ₀</text>')
+    for u, i in zip(t['u'], t['ids']):
+        bits = cv2.aruco.generateImageMarker(d, int(i), 6)
+        c = ms / 6
+        mx, my = u - ms / 2, H - t['v'][1]          # svg y grows down; v grows up from the lower edge
+        for r in range(6):
+            for k in range(6):
+                if bits[r, k] < 128:
+                    g.append(f'<rect x="{mx + k * c:.3f}" y="{my + r * c:.3f}" width="{c + 0.02:.3f}" height="{c + 0.02:.3f}"/>')
+    return '\n'.join(g)
+
+
+def cmd_targets(a):
+    OUT.mkdir(parents=True, exist_ok=True)
+    T = TARGETS
+    t1 = ('<b>EMEO photo targets, sheet 1: reference cards.</b> ' + PRINT_NOTE + ' Caliper the big card\'s pattern '
+          '(nominal 105.0 × 75.0 mm) and enter both readings in S0: they give the true size even if the printer '
+          'squashed it. Glue the cards flat onto stiff card or foam board, then cut along the dashed lines. A bent '
+          'card gives wrong numbers. Big card: camera calibration (≈ 10 photos from different angles, card filling '
+          '⅓–½ of the frame) and scale in close-ups. Mini cards: close-ups between the keys.')
+    p1 = [_charuco_svg(T['card'], 18, PAGE_TOP, 'Card'), _charuco_svg(T['card'], 18, PAGE_TOP + 98, 'Card (spare)')]
+    for j, k in enumerate(('mini_1', 'mini_2', 'mini_3')):
+        p1.append(_charuco_svg(T[k], 18 + j * 58, PAGE_TOP + 196, k.replace('_', ' ').capitalize(), short=True))
+    t2 = ('<b>EMEO photo targets, sheet 2: marker bands.</b> ' + PRINT_NOTE + ' Caliper band A\'s own scale from the '
+          'red 0 line to the 100 mark (row kit.band_check). Cut out along the outer lines. Band A: lower edge (marker '
+          'side) on the step just above the metal ring, scale edge toward the neck, red 0 line on θ₀ (thumb-rest screw '
+          'centre), wrap in +θ direction (to your LEFT, neck up). Read where the 0 line meets the scale after one turn '
+          '(= circumference), cut the tail ~10 mm past it and tape it down flat. Band B (optional): the same at a bare '
+          'spot higher up (e.g. s ≈ 330). Enter s, circumference and θ₀ reading in S0.')
+    p2 = []
+    pitch = T['band_a']['height'] + 14.0
+    for j, (k, lab) in enumerate((('band_a', 'Band A'), ('band_b', 'Band B'), ('band_a', 'A spare'),
+                                  ('band_b', 'B spare'))):
+        x = 34 + j * pitch; t = T[k]
+        p2.append(_vertical(x, PAGE_TOP, _band_inner(t), t['height']))
+        yl = PAGE_TOP + t['length'] + 6
+        p2.append(f'<text x="{x}" y="{yl}" font-size="3" font-weight="bold">{lab}</text>'
+                  f'<text x="{x}" y="{yl + 4}" font-size="2.3">ids {t["ids"][0]}–{t["ids"][-1]}</text>'
+                  f'<text x="{x}" y="{yl + 7.5}" font-size="2.3">scale edge → neck</text>')
+    p2.append(check_bars(x=172, label='band page'))
+    print_pdf('photo_targets', [(t1, '\n'.join(p1)), (t2, '\n'.join(p2))])
+    (OUT / 'photo_targets.json').write_text(json.dumps(dict(dict=ARUCO_DICT, targets=T), indent=1))
 
 
 # ------------------------------------------------------------------------------------- importer
@@ -680,6 +839,10 @@ def import_csv(csv_path, P, date=None, allow_est_circ=False):
     if 'kit.check_bar' in got:
         f_strip = 100.0 / got['kit.check_bar'][1]
         log.append(('kit.check_bar', 'ok', f'strip readings x {f_strip:.4f}'))
+    f_band = 1.0                    # marker bands are on another page: their own scale is checked separately
+    if 'kit.band_check' in got:
+        f_band = 100.0 / got['kit.band_check'][1]
+        log.append(('kit.band_check', 'ok', f'band readings x {f_band:.4f}'))
 
     def stamp(e, when):
         if isinstance(e, dict) and 'measured_on' in e or isinstance(e, dict) and e.get('id'):
@@ -705,8 +868,9 @@ def import_csv(csv_path, P, date=None, allow_est_circ=False):
         ap = d['apply']; kind = ap[0]
         raw = None
         if d['tool'] == 'strip' and isinstance(v, float):
-            raw = f'{v:g} mm on the strip' + (f' x {f_strip:.4f}' if f_strip != 1 else '')
-            v = v * f_strip
+            f_ = f_band if d['id'].startswith('band_') else f_strip
+            raw = f'{v:g} mm on the strip' + (f' x {f_:.4f}' if f_ != 1 else '')
+            v = v * f_
         msg = f'{v:.2f}' if isinstance(v, float) else str(v)
         if kind == 'field':
             e = find[ap[1]]
@@ -1093,17 +1257,26 @@ def _map_index(pdf, plt, assign, kinds, pages, missing):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = ap.add_subparsers(dest='cmd', required=True)
-    sp.add_parser('sheet'); sp.add_parser('map'); sp.add_parser('strip'); sp.add_parser('all')
-    b = sp.add_parser('bands'); b.add_argument('--circ', required=True, type=float); b.add_argument('--s', type=float)
+    sp.add_parser('sheet'); sp.add_parser('map')
+    pr_help = ('measured print size / nominal of the printer, e.g. 0.96 (one value, or x and y); the print is '
+               f'pre-scaled by its inverse. Default {PRINTER_SCALE}; 1 = no pre-scaling')
+    for n in ('strip', 'targets', 'all', 'bands'):
+        q = sp.add_parser(n); q.add_argument('--printer-scale', type=float, nargs='+', help=pr_help)
+        if n == 'bands':
+            b = q
+    b.add_argument('--circ', required=True, type=float); b.add_argument('--s', type=float)
     im = sp.add_parser('import'); im.add_argument('csv'); im.add_argument('--yaml', default=str(EM.YAML))
     im.add_argument('--write', action='store_true'); im.add_argument('--date')
     im.add_argument('--allow-estimated-circ', action='store_true',
                     help='convert arcs with the model circumference when none was measured (not recommended)')
     a = ap.parse_args()
+    if getattr(a, 'printer_scale', None):
+        ps = a.printer_scale
+        PRINTER_SCALE[:] = [ps[0], ps[-1]]
     if a.cmd == 'all':
-        cmd_sheet(a); cmd_strip(a); cmd_map(a)
+        cmd_sheet(a); cmd_strip(a); cmd_targets(a); cmd_map(a)
     else:
-        dict(sheet=cmd_sheet, map=cmd_map, strip=cmd_strip, bands=cmd_bands, **{'import': cmd_import})[a.cmd](a)
+        dict(sheet=cmd_sheet, map=cmd_map, strip=cmd_strip, targets=cmd_targets, bands=cmd_bands, **{'import': cmd_import})[a.cmd](a)
 
 
 if __name__ == '__main__':

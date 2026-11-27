@@ -53,10 +53,10 @@
 #             values are not rescaled, video values are.
 version: 2
 scale:
-  active: diameter
+  active: caliper
   reference_mm_per_px: 0.2968
   body_length_ref_mm: 521.5
-  variants: {diameter: {mm_per_px: 0.2968}, length: {body_length_mm: 483.5}, caliper: {body_length_mm: null}}
+  variants: {diameter: {mm_per_px: 0.2968}, length: {body_length_mm: 483.5}, caliper: {body_length_mm: 486.0}}
 frame:
   y_bottom: -1.0
   key_ref_angle_deg: 235.0
@@ -94,19 +94,19 @@ body:
 circumference_at_s:
 - id: st_ring
   s: 12.0
-  od: {video: 56.0}
+  od: {video: 56.0, measured: 54.85}
   circumference: {video: 175.9}
   priority: 1
   use_for_profile: true
-  measured_on: null
+  measured_on: '2026-11-19'
   note: bottom metal ring, max OD (3 angles)
 - id: st_step
   s: 20.0
-  od: {assumed: 42.4}
+  od: {assumed: 42.4, measured: 48.45}
   circumference: {assumed: 133.1}
   priority: 1
   use_for_profile: true
-  measured_on: null
+  measured_on: '2026-11-19'
   note: tube just above the ring step
 - id: st_120
   s: 120.0
@@ -134,12 +134,13 @@ circumference_at_s:
   note: bare tube at s ~330
 - id: st_socket
   s: 495.0
-  od: {video: 26.9}
+  od: {video: 26.9, measured: 28.5}
   circumference: {video: 84.4}
   priority: 2
   use_for_profile: true
-  measured_on: null
+  measured_on: '2026-11-28'
   note: neck socket receiver, s ~495
+  notes: 'st_socket.od: Owner in chat 2026-11-28: top end diameter ''likely 2.85 cm'' (approximate)'
 - id: st_H
   s: 10.0
   od: {measured: null}
@@ -233,7 +234,15 @@ shared:
   value: {measured: null}
   priority: 2
   note: 'R5: one cross-section for all key arms'
-misc_measured: {}
+misc_measured:
+  photo_card_w: {value: 105.0, measured_on: '2026-11-27', note: 'Owner confirmed in chat 2026-11-27: card size correct (no caliper value typed)'}
+  photo_card_h: {value: 75.0, measured_on: '2026-11-27', note: 'Owner confirmed in chat 2026-11-27: card size correct (no caliper value typed)'}
+  band_check: {value: 100.0, measured_on: '2026-11-27', note: 'Owner confirmed in chat 2026-11-27: bands print at the correct length (no caliper value typed)'}
+  band_a_s_low: {value: 106.0, measured_on: '2026-11-27', note: 'Owner in chat 2026-11-27: roughly 10.6 cm from the bottom (the metal part)'}
+  band_b_circ: {value: 169.0, measured_on: '2026-11-27', raw: 169 mm on the strip, note: 'Owner in chat 2026-11-27: overlaps at 169 mm, but the band isn''t on straight (tilted)'}
+  ring_height: {value: 13.95, measured_on: '2026-11-19'}
+  body_length: {value: 486.0, measured_on: '2026-11-28'}
+  cap_protrusion: {value: 2.5, measured_on: '2026-11-28', note: 'Owner in chat 2026-11-28: boss sticks out about 2.5 mm. The charging port (USB-C) sticks out 8.5 mm below the bottom (not a recess). Port housing footprint ≈ 14 × 20 mm (owner, 2026-11-28; photos gave ≈ 13 × 22). USB-C plugs in from the cover''s middle. Owner suggests rounding both up for clearance.'}
 posts:
 - id: p_a1
   rod: rod_a
