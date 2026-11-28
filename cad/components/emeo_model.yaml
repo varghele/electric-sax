@@ -139,7 +139,7 @@ circumference_at_s:
   priority: 2
   use_for_profile: true
   measured_on: '2026-11-28'
-  note: neck socket receiver, s ~495
+  note: 'neck socket receiver at the top end; s 495 is video-scale, the model clamps it to the body end (486)'
   notes: 'st_socket.od: Owner in chat 2026-11-28: top end diameter ''likely 2.85 cm'' (approximate)'
 - id: st_H
   s: 10.0

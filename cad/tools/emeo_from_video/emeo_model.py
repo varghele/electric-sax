@@ -332,7 +332,13 @@ class Ctx:
                 continue
             r = station_radius(c)
             if r is not None:
-                meas.append((float(resolve(c['s'], 'measured')[0]), r, c['id']))
+                s_c = float(resolve(c['s'], 'measured')[0])
+                if not S[0] <= s_c <= S[-1]:
+                    # a station outside the scaled body would extend the tube past its measured length
+                    # (st_socket was written at the video-scale s 495 while the body ends at 486)
+                    print(f'warning: station {c["id"]} s {s_c:g} outside the body s {S[0]:g}..{S[-1]:g}; clamped')
+                    s_c = float(np.clip(s_c, S[0], S[-1]))
+                meas.append((s_c, r, c['id']))
                 self._log(c['id'], 'r', 'measured')
         if meas:
             meas.sort()

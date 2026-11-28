@@ -52,6 +52,10 @@ def build_viewer(build_dir: Path, out_html: Path):
     for rid, part, m in reference_meshes():
         if part == 'emeo_mk1_simple':
             d = HERE / 'build' / 'emeo_scan'
+            hy = d / 'emeo_hybrid.stl'   # measured lathe body + keywork from the video reconstruction (one material)
+            if hy.exists():
+                meshes['EMEO_B'] = _pack(trimesh.load(hy, force='mesh'))
+                continue
             for key, name in (('EMEO_B', 'brass'), ('EMEO_P', 'pearl'), ('EMEO_K', 'black')):
                 f = d / f'emeo_simple_{name}.stl'
                 if f.exists():
