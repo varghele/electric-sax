@@ -218,13 +218,13 @@ shared:
   note: 'R6: rod stock diameter'
 - id: d_post
   field: d
-  members: [p_a1, p_a2, p_gl1, p_gl2, p_gl3, p_tl1, p_tl2, p_tl3, p_tl4, p_ts1, p_ts2, p_e1_1, p_e1_2, p_e2_1, p_e2_2, p_lu1, p_lu2, p_b1, p_b2, p_b3, p_c1, p_c2, p_c3]
+  members: [p_a1, p_a2, p_gl1, p_gl2, p_gl3, p_tl1, p_tl2, p_tl3, p_tl4, p_ts1, p_ts2, p_e1_1, p_e1_2, p_e2_1, p_e2_2, p_lu1, p_lu2, p_b1, p_b2, p_b3, p_c1, p_c2, p_c3, p_ls1, p_ls2]
   value: {measured: null}
   priority: 2
   note: 'R6: post diameter (shaft)'
 - id: d_ball
   field: ball
-  members: [p_a1, p_a2, p_gl1, p_gl2, p_gl3, p_tl1, p_tl2, p_tl3, p_tl4, p_ts1, p_ts2, p_e1_1, p_e1_2, p_e2_1, p_e2_2, p_lu1, p_lu2, p_b1, p_b2, p_b3, p_c1, p_c2, p_c3]
+  members: [p_a1, p_a2, p_gl1, p_gl2, p_gl3, p_tl1, p_tl2, p_tl3, p_tl4, p_ts1, p_ts2, p_e1_1, p_e1_2, p_e2_1, p_e2_2, p_lu1, p_lu2, p_b1, p_b2, p_b3, p_c1, p_c2, p_c3, p_ls1, p_ls2]
   value: {measured: null}
   priority: 2
   note: 'R6: post top (ball/barrel) diameter'
@@ -532,6 +532,30 @@ posts:
   confidence: assumed
   measured_on: null
   method: lug carrying the strap ring (not visible in the video); was feature strap_ring_lug (type post)
+- id: p_ls1
+  rod: rod_lh_side
+  kind: post
+  s: {assumed: 356.0}
+  theta: {measured: null}
+  standoff: {measured: null}
+  d: {assumed: 3.5}
+  ball: {assumed: 5.25}
+  priority: 2
+  confidence: 'assumed (s), video (theta, r: on the rod line, R1)'
+  measured_on: null
+  method: 'merge 2026-11-28: post position assumed (near the rod ends); theta/r from the rod line'
+- id: p_ls2
+  rod: rod_lh_side
+  kind: post
+  s: {assumed: 440.0}
+  theta: {measured: null}
+  standoff: {measured: null}
+  d: {assumed: 3.5}
+  ball: {assumed: 5.25}
+  priority: 2
+  confidence: 'assumed (s), video (theta, r: on the rod line, R1)'
+  measured_on: null
+  method: 'merge 2026-11-28: post position assumed (near the rod ends); theta/r from the rod line'
 features:
 - id: bottom_cap
   kind: cap
@@ -542,6 +566,19 @@ features:
   confidence: assumed
   measured_on: null
   method: black bottom cap + centre boss; radii from mask diameters at s -4..0.6 (p10) cut back to the hull median (boss ~3 mm, recon_report says 5.9)
+- id: usb_c_housing
+  kind: cap
+  type: box
+  material: black
+  s: {measured: -4.25}
+  theta: {assumed: 133.0}
+  r: {assumed: 12.1}
+  size: {measured: [8.5, 14.0, 20.0]}
+  tilt: {assumed: -43.0}
+  priority: 1
+  confidence: assumed
+  measured_on: '2026-11-28'
+  method: 'merge 2026-11-28: USB-C charging-port housing on the bottom cover. size/s from the owner (chat 2026-11-28, misc_measured.cap_protrusion): footprint ~20 x 14 mm, 8.5 mm proud below s = 0 (block s -8.5..0, so s = -4.25 is its centre, derived). Position is PHOTO-GRADE: centre ~11.3 mm off the axis (r 12.1 ref = 11.3 real) at theta ~133, long side along theta ~90 (tilt -43), read from the unposed bottom photos 20261128_0016xx relative to the EMEO lettering and oriented with tab_bc1 / cup_bc1 (upper left), rod_c end (lower left) and the p_gl1 ball (right) seen in 001614 (photos/bottom_cover_note.json). The bottom cover can turn, so theta holds only for the cover position in those photos (+-10 deg, +-2 mm). | merge 2026-11-28: added (structural); fitted to video masks + recon + owner photos, 2026-11-28'
 - id: pearl_rh1
   kind: touch
   type: disc
@@ -591,142 +628,153 @@ features:
   kind: touch
   type: disc
   material: pearl
-  s: {video: 317.9}
-  theta: {video: 177.4}
-  r: {video: 34.0}
-  d: {video: 12}
+  s: {video: 318.8}
+  theta: {video: 176.6}
+  r: {video: 44.5}
+  d: {video: 17.5}
   h: {assumed: 2.0}
   under: {assumed: [[13, 3]]}
   priority: 3
   confidence: video
   measured_on: null
-  method: triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305 (1229,245) + f320 (1225,320); d from f305
+  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305 (1229,245) + f320 (1225,320); d from f305 | merge 2026-11-28 (fit_lh): d, r, s, theta fitted to video masks + recon + owner photos, 2026-11-28'
 - id: pearl_lh2
   kind: touch
   type: disc
   material: pearl
-  s: {video: 334.8}
-  theta: {video: 197.7}
-  r: {video: 35.1}
-  d: {video: 13}
+  s: {video: 334.5}
+  theta: {video: 194.4}
+  r: {video: 38.3}
+  d: {video: 17.0}
   h: {assumed: 2.0}
   under: {assumed: [[14, 3]]}
   priority: 3
   confidence: video
   measured_on: null
-  method: triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305 (1287,203) + f320 (1284,289)
+  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305 (1287,203) + f320 (1284,289) | merge 2026-11-28 (fit_lh): d, r, s, theta fitted to video masks + recon + owner photos, 2026-11-28'
 - id: pearl_lh3
   kind: touch
   type: disc
   material: pearl
-  s: {video: 352.2}
+  s: {video: 352.7}
   theta: {video: 187.3}
-  r: {video: 33.5}
-  d: {video: 10}
+  r: {video: 36.0}
+  d: {video: 13.5}
   h: {assumed: 2.0}
   under: {assumed: [[11, 3]]}
   priority: 3
   confidence: video
   measured_on: null
-  method: triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305 (1345,225) + f320 (1344,304)
+  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305 (1345,225) + f320 (1344,304) | merge 2026-11-28 (fit_lh): d, r, s, theta fitted to video masks + recon + owner photos, 2026-11-28'
 - id: pearl_lh4
   kind: touch
   type: disc
   material: pearl
-  s: {video: 367.9}
-  theta: {video: 200.9}
-  r: {video: 33.0}
-  d: {video: 13}
+  s: {video: 368.5}
+  theta: {video: 194.0}
+  r: {video: 33.3}
+  d: {video: 17.0}
   h: {assumed: 2.0}
   under: {assumed: [[14, 3]]}
   priority: 3
   confidence: video
   measured_on: null
-  method: triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305 (1402,203) + f320 (1394,276), rms 4 px; r raised 30.0 -> 33.0 (assumed) to clear its cup
+  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305 (1402,203) + f320 (1394,276), rms 4 px; r raised 30.0 -> 33.0 (assumed) to clear its cup | merge 2026-11-28 (fit_lh): d, r, s, theta fitted to video masks + recon + owner photos, 2026-11-28'
 - id: cup_rh1
   kind: cup
   type: disc
   s: {video: 93.2}
-  theta: {video: 227}
-  r: {assumed: 29.5}
-  d: {video: 40}
+  theta: {video: 224.5369}
+  r: {assumed: 29.5, video: 33.4093}
+  d: {video: 39.0}
   h: {assumed: 5}
-  tilt: {video: -17}
+  tilt: {video: -30.1178}
   stem: {d: {assumed: 26}}
   priority: 1
   confidence: video (position), assumed (r)
   measured_on: null
-  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305/f310/f315/f320 (rms 6 px); face-on ~210 deg -> tilt; h/stem assumed; r raised 28.0 -> 29.5: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass)'
+  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305/f310/f315/f320 (rms 6 px); face-on ~210 deg -> tilt; h/stem assumed; r raised 28.0 -> 29.5: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass) | merge 2026-11-28 (fit_rh): d, r, theta, tilt fitted to video masks + recon + owner photos, 2026-11-28'
 - id: cup_rh2
   kind: cup
   type: disc
-  s: {assumed: 146.5}
-  theta: {assumed: 229}
-  r: {assumed: 29.0}
-  d: {assumed: 30}
+  s: {assumed: 146.5, video: 145.0967}
+  theta: {assumed: 229, video: 222.5074}
+  r: {assumed: 29.0, video: 31.448}
+  d: {assumed: 30, video: 37.6023}
   h: {assumed: 5}
-  tilt: {assumed: -35}
+  tilt: {assumed: -35, video: -24.7922}
   stem: {d: {assumed: 22}}
   priority: 2
   confidence: assumed
   measured_on: null
-  method: 'by analogy with cup_rh3 (same offset from its pearl); only partly visible; r raised 28.0 -> 29.0: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass)'
+  method: 'by analogy with cup_rh3 (same offset from its pearl); only partly visible; r raised 28.0 -> 29.0: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass) | merge 2026-11-28 (fit_rh): d, r, s, theta, tilt fitted to video masks + recon + owner photos, 2026-11-28'
 - id: cup_rh3
   kind: cup
   type: disc
-  s: {video: 182.8}
-  theta: {video: 230}
-  r: {assumed: 28.7}
-  d: {video: 30}
+  s: {video: 182.0727}
+  theta: {video: 222.5777}
+  r: {assumed: 28.7, video: 32.5163}
+  d: {video: 33.4907}
   h: {assumed: 5}
-  tilt: {video: -35}
+  tilt: {video: -13.9489}
   stem: {d: {assumed: 22}}
   priority: 2
   confidence: video (position), assumed (r)
   measured_on: null
-  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305 (767,170) f310 (767,182) f320 (760,227), rms 3.6 px; face-on at 195 deg -> tilt -35; r raised 28.0 -> 28.7: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass)'
+  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305 (767,170) f310 (767,182) f320 (760,227), rms 3.6 px; face-on at 195 deg -> tilt -35; r raised 28.0 -> 28.7: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass) | merge 2026-11-28 (fit_rh): d, r, s, theta, tilt fitted to video masks + recon + owner photos, 2026-11-28'
 - id: cup_bc1
   kind: cup
   type: disc
-  s: {video: 47.8}
-  theta: {video: 228.1}
-  r: {video: 34.0}
-  d: {video: 44}
+  s: {video: 44.2787}
+  theta: {video: 232.7918}
+  r: {video: 38.1034}
+  d: {video: 50.0}
   h: {assumed: 6}
-  tilt: {video: -4}
+  tilt: {video: 0.1226}
   stem: {d: {assumed: 30}}
   priority: 1
   confidence: video
   measured_on: null
-  method: triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305 (305,153) + f320 (302,228); face-on ~224 deg; d from f320 (150 px)
+  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305 (305,153) + f320 (302,228); face-on ~224 deg; d from f320 (150 px) | merge 2026-11-28 (fit_low): d, r, s, theta, tilt fitted to video masks + recon + owner photos, 2026-11-28'
+- id: tab_bc1
+  kind: key
+  type: box
+  s: {video: 20.126}
+  theta: {video: 223.909}
+  standoff: {video: 4.9253}
+  size: {video: [27.0, 9.5, 3.2]}
+  priority: 2
+  confidence: video
+  measured_on: null
+  method: 'fit_low: flat foot/lever tab of cup_bc1 reaching over the bottom ring (gold f309-f325, s ~3-28 real) | merge 2026-11-28 (fit_low): s, standoff, theta fitted to video masks + recon + owner photos, 2026-11-28'
 - id: cup_low1
   kind: cup
   type: disc
-  s: {video: 53.6}
-  theta: {video: 104.5}
-  r: {assumed: 24.5}
-  d: {video: 34}
+  s: {video: 56.8974}
+  theta: {video: 130.8194}
+  r: {assumed: 24.5, video: 41.0585}
+  d: {video: 36.0}
   h: {assumed: 5}
-  tilt: {video: 45}
+  tilt: {video: -5.1469}
   stem: {d: {assumed: 16}}
   priority: 1
   confidence: video (position), assumed (r)
   measured_on: null
-  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f292/f298/f304 (rms 4 px); face-on 142-159 deg -> tilt +45; r raised 21.5 -> 24.5 (assumed): a 4 mm radial standoff (r 29-30) put ~50 % of the cup outside the hull, so the low cups stay near their triangulated r on a short slanted chimney'
+  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f292/f298/f304 (rms 4 px); face-on 142-159 deg -> tilt +45; r raised 21.5 -> 24.5 (assumed): a 4 mm radial standoff (r 29-30) put ~50 % of the cup outside the hull, so the low cups stay near their triangulated r on a short slanted chimney | merge 2026-11-28 (fit_low): r, s, theta, tilt fitted to video masks + recon + owner photos, 2026-11-28 | merge 2026-11-28: d set via shared d_low (fit_low), fitted to video masks + recon + owner photos, 2026-11-28'
 - id: cup_low2
   kind: cup
   type: disc
-  s: {video: 89.1}
-  theta: {video: 104.4}
-  r: {assumed: 24.5}
-  d: {video: 34}
+  s: {video: 91.7758}
+  theta: {video: 130.8194}
+  r: {assumed: 24.5, video: 41.0585}
+  d: {video: 36.0}
   h: {assumed: 5}
-  tilt: {video: 45}
+  tilt: {video: -5.1469}
   stem: {d: {assumed: 16}}
   priority: 1
   confidence: video (position), assumed (r)
   measured_on: null
-  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f292/f298/f304 (rms 2.5 px); r raised 21.5 -> 24.5 (assumed): a 4 mm radial standoff (r 29-30) put ~50 % of the cup outside the hull, so the low cups stay near their triangulated r on a short slanted chimney'
+  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f292/f298/f304 (rms 2.5 px); r raised 21.5 -> 24.5 (assumed): a 4 mm radial standoff (r 29-30) put ~50 % of the cup outside the hull, so the low cups stay near their triangulated r on a short slanted chimney | merge 2026-11-28 (fit_low): r, s, theta, tilt fitted to video masks + recon + owner photos, 2026-11-28 | merge 2026-11-28: d set via shared d_low (fit_low), fitted to video masks + recon + owner photos, 2026-11-28'
 - id: rod_a
   kind: rod
   type: rod
@@ -764,13 +812,13 @@ features:
   kind: rod
   type: rod
   between: [p_ts1, p_ts2]
-  line: {video: [[252.1, 259.7, 43.1], [320.5, 258.8, 42.2]]}
+  line: {video: [[252.1, 259.7, 43.1], [480.0, 257.0, 38.0]]}
   standoff: {measured: null}
   d: {assumed: 4}
   priority: 3
   confidence: video
   measured_on: null
-  method: 'primitives.fit_rod: straight line through the KLT 3D points of that rod (rms 0.7-5 mm), ends = extent of the points; carried by the posts with rod: rod_top_short; line = rod ends [s, theta, r]; standoff = top of the rod above the tube (R2)'
+  method: 'primitives.fit_rod: straight line through the KLT 3D points of that rod (rms 0.7-5 mm), ends = extent of the points; carried by the posts with rod: rod_top_short; line = rod ends [s, theta, r]; standoff = top of the rod above the tube (R2) | merge 2026-11-28 (fit_rods): line.1.0, line.1.1, line.1.2 fitted to video masks + recon + owner photos, 2026-11-28'
 - id: rod_e1
   kind: rod
   type: rod
@@ -807,127 +855,136 @@ features:
 - id: cup_p1
   kind: cup
   type: disc
-  s: {video: 33.5}
-  theta: {video: 28}
-  r: {assumed: 29.0}
-  d: {video: 34}
+  s: {video: 38.1354}
+  theta: {video: 26.2786}
+  r: {assumed: 29.0, video: 34.3053}
+  d: {video: 33.0}
   h: {assumed: 4}
   stem: {d: {assumed: 26}}
   priority: 1
   confidence: video (position), assumed (r)
   measured_on: null
-  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f256/f262/f362, rms 15 px (poor); d from satin f0; r raised 25.5 -> 29.0: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass)'
+  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f256/f262/f362, rms 15 px (poor); d from satin f0; r raised 25.5 -> 29.0: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass) | merge 2026-11-28 (fit_low): d, r, s, theta fitted to video masks + recon + owner photos, 2026-11-28'
 - id: cup_p2
   kind: cup
   type: disc
-  s: {video: 179.8}
-  theta: {video: 32.9}
-  r: {assumed: 27.7}
-  d: {video: 32}
+  s: {video: 181.0578}
+  theta: {video: 26.4334}
+  r: {assumed: 27.7, video: 29.1824}
+  d: {video: 33.0}
   h: {assumed: 4}
   stem: {d: {assumed: 24}}
   priority: 2
   confidence: video (position), assumed (r)
   measured_on: null
-  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f256 (755,250) f262 (760,270) f362 (755,180), rms 3.8 px; r raised 23.7 -> 27.7: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass)'
+  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f256 (755,250) f262 (760,270) f362 (755,180), rms 3.8 px; r raised 23.7 -> 27.7: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass) | merge 2026-11-28 (fit_rh): d, r, s, theta fitted to video masks + recon + owner photos, 2026-11-28'
 - id: thumb_rest
   kind: plate
   type: box
-  s: {video: 129.9}
-  theta: {video: 22}
-  r: {assumed: 21.5}
-  size: {video: [44, 18, null], assumed: [null, null, 4]}
+  s: {video: 134.8037}
+  theta: {video: 18.1009}
+  r: {assumed: 21.5, video: 25.8186}
+  size: {video: [49.532, 19.9093, 6.0], assumed: [null, null, 4]}
   priority: 1
   confidence: video
   measured_on: null
-  method: triangulated (primitives.triangulate) from the face/feature centre read in gold frames (screw head) f256/f262/f362, rms 7 px; plate outline from satin f0 (~150 x 60 px); r set so the plate sits on the tube (assumed)
+  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames (screw head) f256/f262/f362, rms 7 px; plate outline from satin f0 (~150 x 60 px); r set so the plate sits on the tube (assumed) | merge 2026-11-28 (fit_rh): r, s, size.0, size.1, size.2, theta fitted to video masks + recon + owner photos, 2026-11-28'
 - id: thumb_rest_screw
   kind: plate
   type: disc
   s: {video: 129.9}
   theta: {video: 22}
-  r: {assumed: 24.5}
-  d: {assumed: 9}
+  r: {assumed: 24.5, video: 31.8492}
+  d: {assumed: 9, video: 12.0}
   h: {assumed: 3}
   priority: 3
   confidence: video
   measured_on: null
-  method: screw head of the thumb rest, same triangulation
+  method: 'screw head of the thumb rest, same triangulation | merge 2026-11-28 (fit_rh): d, r fitted to video masks + recon + owner photos, 2026-11-28'
 - id: cup_ua
   kind: cup
   type: disc
-  s: {video: 297.2}
+  s: {video: 294.5}
   theta: {video: 334.7}
-  r: {assumed: 25.8}
+  r: {assumed: 25.8, video: 29.37}
   d: {video: 27}
   h: {assumed: 4}
   stem: {d: {assumed: 20}}
   priority: 3
   confidence: video (position), assumed (r)
   measured_on: null
-  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f350 (1155,205) + f362 (1157,255), rms 0.9 px; r raised 22.8 -> 25.8: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass)'
+  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f350 (1155,205) + f362 (1157,255), rms 0.9 px; r raised 22.8 -> 25.8: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass) | merge 2026-11-28 (fit_upper): r, s, tilt, tilt_s fitted to video masks + recon + owner photos, 2026-11-28'
+  tilt: {video: 3.3}
+  tilt_s: {video: 11.2}
 - id: cup_ub
   kind: cup
   type: disc
-  s: {video: 354.4}
-  theta: {video: 339.2}
-  r: {assumed: 23.9}
-  d: {video: 25}
+  s: {video: 353.5}
+  theta: {video: 342.0}
+  r: {assumed: 23.9, video: 26.17}
+  d: {video: 27.99}
   h: {assumed: 4}
   stem: {d: {assumed: 19}}
   priority: 3
   confidence: video (position), assumed (r)
   measured_on: null
-  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f350 (1350,202) + f362 (1352,248), rms 0.8 px; r raised 21.1 -> 23.9: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass)'
+  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f350 (1350,202) + f362 (1352,248), rms 0.8 px; r raised 21.1 -> 23.9: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass) | merge 2026-11-28 (fit_upper): d, r, s, theta, tilt, tilt_s fitted to video masks + recon + owner photos, 2026-11-28'
+  tilt: {video: 13.9}
+  tilt_s: {video: -2.1}
 - id: cup_uc
   kind: cup
   type: disc
-  s: {video: 444.6}
+  s: {video: 444.2}
   theta: {video: 349.3}
-  r: {assumed: 22.7}
-  d: {video: 19}
+  r: {assumed: 22.7, video: 25.0}
+  d: {video: 19.5}
   h: {assumed: 4}
   stem: {d: {assumed: 14}}
   priority: 3
   confidence: video (position), assumed (r)
   measured_on: null
-  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f362 (1662,235) + f256 (1655,300), rms 2.2 px; r raised 22.5 -> 22.7: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass)'
+  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f362 (1662,235) + f256 (1655,300), rms 2.2 px; r raised 22.5 -> 22.7: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass) | merge 2026-11-28 (fit_upper): d, r, s, tilt, tilt_s fitted to video masks + recon + owner photos, 2026-11-28'
+  tilt: {video: 5.0}
+  tilt_s: {video: 0.0}
 - id: octave_touch
   kind: touch
   type: disc
-  s: {video: 381.2}
-  theta: {video: 25.4}
-  r: {video: 22.7}
-  d: {video: 26}
+  s: {video: 382.1}
+  theta: {video: 28.1}
+  r: {video: 23.5}
+  d: {video: 27.0}
   h: {assumed: 3}
   stem: {d: {assumed: 8}}
   priority: 3
   confidence: video
   measured_on: null
-  method: triangulated (primitives.triangulate) from the face/feature centre read in gold frames f362 (1440,190) + f256 (1445,255), rms 2 px
+  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f362 (1440,190) + f256 (1445,255), rms 2 px | merge 2026-11-28 (fit_lh): d, r, s, theta fitted to video masks + recon + owner photos, 2026-11-28'
 - id: black_box
   kind: block
   type: box
   material: black
-  s: {video: 284}
-  theta: {video: 130}
-  r: {video: 42.5}
-  size: {video: [36, 22, 49]}
+  s: {video: 285.21}
+  theta: {video: 141.6}
+  r: {video: 42.09}
+  size: {video: [46.67, 12.1, 48.61]}
   priority: 2
   confidence: video
   measured_on: null
-  method: 'black thumb-hook/rest block: extents from the emeo_hull spike (s 266-300, theta peak 130, r to 67) and satin f0/f61; 13 % lies outside the hull (dark part, masks lose it); polish: checked at 180/224/357 deg (the dark cage above the tube at 357 is this block seen from behind); inner face extended to the tube'
+  method: 'black thumb-hook/rest block: extents from the emeo_hull spike (s 266-300, theta peak 130, r to 67) and satin f0/f61; 13 % lies outside the hull (dark part, masks lose it); polish: checked at 180/224/357 deg (the dark cage above the tube at 357 is this block seen from behind); inner face extended to the tube | merge 2026-11-28 (fit_upper): r, rot, s, size.0, size.1, size.2, theta, tilt, tilt_s fitted to video masks + recon + owner photos, 2026-11-28'
+  tilt: {video: -29.69}
+  rot: {video: -3.69}
+  tilt_s: {video: 0.0}
 - id: fork_key
   kind: touch
   type: box
-  s: {video: 362.0}
-  theta: {video: 106}
-  r: {video: 54}
-  size: {video: [20, 12, null], assumed: [null, null, 4]}
+  s: {video: 358.3}
+  theta: {video: 106.3}
+  r: {video: 53.5}
+  size: {video: [23.5, 13.9, 4], assumed: [null, null, 4]}
   priority: 2
   confidence: video
   measured_on: null
-  method: 'touch plate at the tip of the fork-shaped lever: hull spike s 349-368, theta 100-112, r 50-58; polish: s moved +3.5 mm (more puts it outside the hull spike s 349-368) to match the fork tips at 180/357 deg'
+  method: 'touch plate at the tip of the fork-shaped lever: hull spike s 349-368, theta 100-112, r 50-58; polish: s moved +3.5 mm (more puts it outside the hull spike s 349-368) to match the fork tips at 180/357 deg | merge 2026-11-28 (fit_lh): r, s, size.0, size.1, theta fitted to video masks + recon + owner photos, 2026-11-28'
 - id: fork_key_arm
   kind: arm
   type: arm
@@ -941,94 +998,157 @@ features:
 - id: lever_lh_side
   kind: touch
   type: box
-  s: {video: 343}
-  theta: {video: 142}
-  r: {video: 48}
-  size: {video: [18, 12, null], assumed: [null, null, 4]}
+  s: {video: 342.9}
+  theta: {video: 141.0}
+  r: {video: 46.7}
+  size: {video: [22.9, 11.6, 4], assumed: [null, null, 4]}
   priority: 2
   confidence: video
   measured_on: null
-  method: 'touch plate: hull spike s 334-352, theta 136-148, r 45-51'
+  method: 'touch plate: hull spike s 334-352, theta 136-148, r 45-51 | merge 2026-11-28 (fit_lh): r, s, size.0, size.1, theta fitted to video masks + recon + owner photos, 2026-11-28'
 - id: lever_lh_side_arm
   kind: arm
   type: arm
-  from: {ref: lever_lh_side, ds: {assumed: 0.0}, dtheta: {assumed: 0.0}, dr: {assumed: 1.0}}
-  to: {ref: lever_lh_side, ds: {assumed: 0.0}, dtheta: {assumed: 0.0}, r: {assumed: 14.5}}
+  from: {ref: lever_lh_side, ds: {video: 9.0}, dtheta: {video: 0.0}, dr: {video: -1.0}}
+  to: {ref: lever_lh_side, ds: {video: 13.0}, dtheta: {video: 3.19}, r: {video: 31.66}}
   d: {assumed: 3}
   priority: 3
   confidence: assumed
   measured_on: null
-  method: 'arm from the touch plate to the tube; v2: endpoints as offsets from the features they join (R5), so the arm follows when those are measured'
+  method: 'arm from the touch plate to the tube; v2: endpoints as offsets from the features they join (R5), so the arm follows when those are measured | merge 2026-11-28 (fit_lh): from, to, to.dtheta, to.r fitted to video masks + recon + owner photos, 2026-11-28'
+- id: lever_lh_side2
+  kind: touch
+  type: box
+  s: {video: 381.0}
+  theta: {video: 135.0}
+  r: {video: 42.5}
+  size: {video: [26, 10, null], assumed: [null, null, 4]}
+  priority: 2
+  confidence: video
+  measured_on: null
+  method: 'fit_lh: 2nd side-lever touch plate (recon spike s 368-392, theta 128-138, r 44-47; video f288/f296/f303) | merge 2026-11-28: added (structural); fitted to video masks + recon + owner photos, 2026-11-28'
+- id: lever_lh_side2_arm
+  kind: arm
+  type: arm
+  from: {ref: lever_lh_side2, ds: {assumed: -10.0}, dtheta: {assumed: 0.0}, dr: {assumed: 0.0}}
+  to: {ref: lever_lh_side2, ds: {assumed: -13.0}, dtheta: {assumed: 9.57}, r: {assumed: 30.96}}
+  d: {assumed: 3}
+  priority: 3
+  confidence: assumed
+  measured_on: null
+  method: 'fit_lh: arm to the side-key hinge | merge 2026-11-28: to.dtheta, to.r moved onto the hinge rod it pivots on (connectivity) | merge 2026-11-28: added (structural); fitted to video masks + recon + owner photos, 2026-11-28'
 - id: cup_lh1
   kind: cup
   type: disc
-  s: {assumed: 323}
-  theta: {assumed: 172}
-  r: {assumed: 24.7}
-  d: {assumed: 24}
+  s: {assumed: 323, video: 303.0}
+  theta: {assumed: 172, video: 206.0}
+  r: {assumed: 24.7, video: 30.0}
+  d: {assumed: 24, video: 26.0}
   h: {assumed: 4}
-  tilt: {assumed: -20}
+  tilt: {assumed: -20, video: 0.0}
   stem: {d: {assumed: 18}}
   priority: 3
   confidence: assumed
   measured_on: null
-  method: 'LH pad cup under its pearl, placed by analogy with the RH stack (pearl +5 mm in s, -5 deg, r ~23); visible in f305/f320 but not triangulated; r raised 24 -> 24.7: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass)'
+  method: 'LH pad cup under its pearl, placed by analogy with the RH stack (pearl +5 mm in s, -5 deg, r ~23); visible in f305/f320 but not triangulated; r raised 24 -> 24.7: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass) | merge 2026-11-28 (fit_lh): d, r, s, theta, tilt fitted to video masks + recon + owner photos, 2026-11-28'
 - id: cup_lh2
   kind: cup
   type: disc
-  s: {assumed: 340}
-  theta: {assumed: 192}
-  r: {assumed: 24.1}
-  d: {assumed: 24}
+  s: {assumed: 340, video: 336.0}
+  theta: {assumed: 192, video: 210.7}
+  r: {assumed: 24.1, video: 27.7}
+  d: {assumed: 24, video: 25.5}
   h: {assumed: 4}
-  tilt: {assumed: -20}
+  tilt: {assumed: -20, video: 0.0}
   stem: {d: {assumed: 18}}
   priority: 3
   confidence: assumed
   measured_on: null
-  method: 'LH pad cup under its pearl, placed by analogy with the RH stack (pearl +5 mm in s, -5 deg, r ~23); visible in f305/f320 but not triangulated; r raised 24 -> 24.1: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass)'
+  method: 'LH pad cup under its pearl, placed by analogy with the RH stack (pearl +5 mm in s, -5 deg, r ~23); visible in f305/f320 but not triangulated; r raised 24 -> 24.1: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass) | merge 2026-11-28 (fit_lh): d, r, s, theta, tilt fitted to video masks + recon + owner photos, 2026-11-28'
 - id: cup_lh3
   kind: cup
   type: disc
-  s: {assumed: 357}
-  theta: {assumed: 182}
-  r: {assumed: 23.9}
-  d: {assumed: 20}
+  s: {assumed: 357, video: 352.5}
+  theta: {assumed: 182, video: 214.0}
+  r: {assumed: 23.9, video: 28.5}
+  d: {assumed: 20, video: 12.0}
   h: {assumed: 4}
-  tilt: {assumed: -20}
+  tilt: {assumed: -20, video: 0.0}
   stem: {d: {assumed: 15}}
   priority: 3
   confidence: assumed
   measured_on: null
-  method: 'LH pad cup under its pearl, placed by analogy with the RH stack (pearl +5 mm in s, -5 deg, r ~23); visible in f305/f320 but not triangulated; r raised 23 -> 23.9: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass)'
+  method: 'LH pad cup under its pearl, placed by analogy with the RH stack (pearl +5 mm in s, -5 deg, r ~23); visible in f305/f320 but not triangulated; r raised 23 -> 23.9: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass) | merge 2026-11-28 (fit_lh): d, r, s, theta, tilt fitted to video masks + recon + owner photos, 2026-11-28'
 - id: cup_lh4
   kind: cup
   type: disc
-  s: {assumed: 373}
-  theta: {assumed: 195}
-  r: {assumed: 23.6}
-  d: {assumed: 24}
+  s: {assumed: 373, video: 369.4}
+  theta: {assumed: 195, video: 205.0}
+  r: {assumed: 23.6, video: 27.6}
+  d: {assumed: 24, video: 25.5}
   h: {assumed: 4}
-  tilt: {assumed: -20}
+  tilt: {assumed: -20, video: 0.0}
   stem: {d: {assumed: 18}}
   priority: 3
   confidence: assumed
   measured_on: null
-  method: 'LH pad cup under its pearl, placed by analogy with the RH stack (pearl +5 mm in s, -5 deg, r ~23); visible in f305/f320 but not triangulated; r raised 22 -> 23.6: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass)'
+  method: 'LH pad cup under its pearl, placed by analogy with the RH stack (pearl +5 mm in s, -5 deg, r ~23); visible in f305/f320 but not triangulated; r raised 22 -> 23.6: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass) | merge 2026-11-28 (fit_lh): d, r, s, theta, tilt fitted to video masks + recon + owner photos, 2026-11-28'
 - id: cup_low3
   kind: cup
   type: disc
-  s: {assumed: 120}
-  theta: {assumed: 104.5}
-  r: {assumed: 24.5}
-  d: {assumed: 34}
+  s: {assumed: 120, video: 150.377}
+  theta: {assumed: 104.5, video: 130.8194}
+  r: {assumed: 24.5, video: 41.0585}
+  d: {assumed: 34, video: 36.0}
   h: {assumed: 5}
-  tilt: {assumed: 45}
+  tilt: {assumed: 45, video: -5.1469}
   stem: {d: {assumed: 16}}
   priority: 1
   confidence: assumed
   measured_on: null
-  method: 'third cup of the low row, s from its x in f292/f304, theta/r copied from cup_low1/2; r raised 21.5 -> 24.5 (assumed): a 4 mm radial standoff (r 29-30) put ~50 % of the cup outside the hull, so the low cups stay near their triangulated r on a short slanted chimney'
+  method: 'third cup of the low row, s from its x in f292/f304, theta/r copied from cup_low1/2; r raised 21.5 -> 24.5 (assumed): a 4 mm radial standoff (r 29-30) put ~50 % of the cup outside the hull, so the low cups stay near their triangulated r on a short slanted chimney | merge 2026-11-28 (fit_low): r, s, theta, tilt fitted to video masks + recon + owner photos, 2026-11-28 | merge 2026-11-28: d set via shared d_low (fit_low), fitted to video masks + recon + owner photos, 2026-11-28'
+- id: arm_low2
+  kind: arm
+  type: arm
+  from: {ref: cup_low2, ds: {video: 0.0}, dtheta: {video: 44.0}, r: {video: 38.0}}
+  to: {ref: cup_low2, ds: {video: 0.0}, dtheta: {video: 0.0}, dr: {video: 1.0}}
+  d: {assumed: 3.0}
+  priority: 2
+  confidence: video
+  measured_on: null
+  method: 'fit_low (overnight): bent key arm from the hinge rods (theta ~172) over the low cup (wire seen crossing each cup in gold f285-f306); straight stand-in | merge 2026-11-28 (fit_low): from.dtheta, from.r fitted to video masks + recon + owner photos, 2026-11-28'
+- id: arm_low3
+  kind: arm
+  type: arm
+  from: {ref: cup_low3, ds: {video: 0.0}, dtheta: {video: 44.0}, r: {video: 38.0}}
+  to: {ref: cup_low3, ds: {video: 0.0}, dtheta: {video: 0.0}, dr: {video: 1.0}}
+  d: {assumed: 3.0}
+  priority: 2
+  confidence: video
+  measured_on: null
+  method: 'fit_low (overnight): bent key arm from the hinge rods (theta ~172) over the low cup (wire seen crossing each cup in gold f285-f306); straight stand-in | merge 2026-11-28 (fit_low): from.dtheta, from.r fitted to video masks + recon + owner photos, 2026-11-28'
+- id: spatula_low
+  kind: touch
+  type: box
+  s: {video: 87.2122}
+  theta: {video: 276.6817}
+  standoff: {video: 25.1}
+  size: {video: [43.6614, 31.6378, 4.0]}
+  tilt: {video: -2.6489}
+  priority: 1
+  confidence: video
+  measured_on: null
+  method: 'fit_low (overnight): roller spatula (two plates with black rollers) of the low-key table, seen in gold f325-f344 and in the 2DGS recon (s 58-95 real, theta 255-300, top ~22 above the tube); box stand-in, fitted to the video masks | merge 2026-11-28 (fit_low): s, size.0, size.1, standoff, theta, tilt fitted to video masks + recon + owner photos, 2026-11-28'
+- id: spatula_low_arm
+  kind: arm
+  type: arm
+  from: {ref: spatula_low, ds: {video: 0.0}, dtheta: {video: 0.0}, dr: {video: -2.0}}
+  to: {s: {video: 83.2}, theta: {video: 297.0}, r: {video: 48.0}}
+  d: {assumed: 4.0}
+  priority: 3
+  confidence: assumed
+  measured_on: null
+  method: 'fit_low: assumed link from the spatula to its hinge rod (rod_c line, theta ~297-299 at s 83 ref) | merge 2026-11-28: added (structural); fitted to video masks + recon + owner photos, 2026-11-28'
 - id: arm_rh1
   kind: arm
   type: arm
@@ -1063,22 +1183,22 @@ features:
   kind: arm
   type: arm
   from: {ref: pearl_lh1, ds: {assumed: 0.0}, dtheta: {assumed: 0.0}, dr: {assumed: -3.5}}
-  to: {ref: cup_lh1, ds: {assumed: 0.0}, dtheta: {assumed: 0.0}, dr: {assumed: -1.0}}
+  to: {ref: pearl_lh1, ds: {video: 1.5}, dtheta: {video: 80.9}, r: {video: 33.8}}
   d: {assumed: 3.5}
   priority: 3
   confidence: assumed
   measured_on: null
-  method: 'key arm from the pearl down to its cup (connection drawn, not measured); v2: endpoints as offsets from the features they join (R5), so the arm follows when those are measured'
+  method: 'key arm from the pearl down to its cup (connection drawn, not measured); v2: endpoints as offsets from the features they join (R5), so the arm follows when those are measured | merge 2026-11-28 (fit_lh): to fitted to video masks + recon + owner photos, 2026-11-28'
 - id: arm_lh2
   kind: arm
   type: arm
   from: {ref: pearl_lh2, ds: {assumed: 0.0}, dtheta: {assumed: 0.0}, dr: {assumed: -3.6}}
-  to: {ref: cup_lh2, ds: {assumed: 0.0}, dtheta: {assumed: 0.0}, dr: {assumed: -1.0}}
+  to: {ref: pearl_lh2, ds: {video: -2.1}, dtheta: {video: 63.5}, r: {video: 35.75}}
   d: {assumed: 3.5}
   priority: 3
   confidence: assumed
   measured_on: null
-  method: 'key arm from the pearl down to its cup (connection drawn, not measured); v2: endpoints as offsets from the features they join (R5), so the arm follows when those are measured'
+  method: 'key arm from the pearl down to its cup (connection drawn, not measured); v2: endpoints as offsets from the features they join (R5), so the arm follows when those are measured | merge 2026-11-28 (fit_lh): to, to.dtheta, to.r fitted to video masks + recon + owner photos, 2026-11-28'
 - id: arm_lh3
   kind: arm
   type: arm
@@ -1093,57 +1213,68 @@ features:
   kind: arm
   type: arm
   from: {ref: pearl_lh4, ds: {assumed: 0.0}, dtheta: {assumed: 0.0}, dr: {assumed: -3.5}}
-  to: {ref: cup_lh4, ds: {assumed: 0.0}, dtheta: {assumed: 0.0}, dr: {assumed: -1.0}}
+  to: {ref: pearl_lh4, ds: {video: 1.5}, dtheta: {video: 50.0}, r: {video: 35.0}}
   d: {assumed: 3.5}
   priority: 3
   confidence: assumed
   measured_on: null
-  method: 'key arm from the pearl down to its cup (connection drawn, not measured); v2: endpoints as offsets from the features they join (R5), so the arm follows when those are measured'
+  method: 'key arm from the pearl down to its cup (connection drawn, not measured); v2: endpoints as offsets from the features they join (R5), so the arm follows when those are measured | merge 2026-11-28 (fit_lh): to fitted to video masks + recon + owner photos, 2026-11-28'
 - id: rod_b
   kind: rod
   type: rod
   between: [p_b1, p_b3]
-  line: {video: [[28.2, 175.0, 47.5], [320.1, 178.9, 45.2]]}
+  line: {video: [[28.2, 171.1409, 50.9479], [320.1, 174.8902, 47.0467]]}
   standoff: {measured: null}
   d: {assumed: 4}
   priority: 1
   confidence: video
   measured_on: null
-  method: 'primitives.fit_rod: straight line through the KLT 3D points of that rod (rms 0.7-5 mm), ends = extent of the points; carried by the posts with rod: rod_b; line = rod ends [s, theta, r]; standoff = top of the rod above the tube (R2)'
+  method: 'primitives.fit_rod: straight line through the KLT 3D points of that rod (rms 0.7-5 mm), ends = extent of the points; carried by the posts with rod: rod_b; line = rod ends [s, theta, r]; standoff = top of the rod above the tube (R2) | merge 2026-11-28 (fit_rods): line.0.1, line.0.2, line.1.1, line.1.2 fitted to video masks + recon + owner photos, 2026-11-28'
 - id: rod_c
   kind: rod
   type: rod
   between: [p_c1, p_c3]
-  line: {video: [[27.9, 296.1, 50.7], [244.6, 308.2, 45.6]]}
+  line: {video: [[27.9, 295.8376, 51.1727], [244.6, 313.1126, 41.619]]}
   standoff: {measured: null}
   d: {assumed: 4}
   priority: 1
   confidence: video
   measured_on: null
-  method: 'primitives.fit_rod: straight line through the KLT 3D points of that rod (rms 0.7-5 mm), ends = extent of the points; carried by the posts with rod: rod_c; line = rod ends [s, theta, r]; standoff = top of the rod above the tube (R2)'
+  method: 'primitives.fit_rod: straight line through the KLT 3D points of that rod (rms 0.7-5 mm), ends = extent of the points; carried by the posts with rod: rod_c; line = rod ends [s, theta, r]; standoff = top of the rod above the tube (R2) | merge 2026-11-28 (fit_rods): line.0.1, line.0.2, line.1.1, line.1.2 fitted to video masks + recon + owner photos, 2026-11-28'
+- id: rod_lh_side
+  kind: rod
+  type: rod
+  between: [p_ls1, p_ls2]
+  line: {video: [[350.0, 144.0, 32.0], [445.0, 147.0, 26.5]]}
+  standoff: {measured: null}
+  d: {assumed: 4}
+  priority: 2
+  confidence: video
+  measured_on: null
+  method: 'merge 2026-11-28: hinge rod of the two LH side-key levers (lever_lh_side, lever_lh_side2); line from 2DGS recon points (s 350-450 ref, theta 140-148, r 26-33), not a KLT rod fit. Recon-grade (+-2 mm); its arms ended in the air without it. fitted to video masks + recon + owner photos, 2026-11-28'
 - id: cup_rh4
   kind: cup
   type: disc
-  s: {assumed: 216}
-  theta: {assumed: 230}
-  r: {assumed: 27.8}
-  d: {assumed: 33}
+  s: {assumed: 216, video: 219.6874}
+  theta: {assumed: 230, video: 224.6076}
+  r: {assumed: 27.8, video: 29.8372}
+  d: {assumed: 33, video: 35.0}
   h: {assumed: 5}
-  tilt: {assumed: -35}
+  tilt: {assumed: -35, video: -20.8565}
   stem: {d: {assumed: 24}}
   priority: 2
   confidence: assumed
   measured_on: null
-  method: 'one view (f305 ~(880,190)) + analogy with cup_rh3; checked by overlay; r raised 26 -> 27.8: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass)'
+  method: 'one view (f305 ~(880,190)) + analogy with cup_rh3; checked by overlay; r raised 26 -> 27.8: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass) | merge 2026-11-28 (fit_rh): d, r, s, theta, tilt fitted to video masks + recon + owner photos, 2026-11-28'
 - id: strap_ring
   kind: ring
   type: ring
   s: {video: 279}
   theta: {video: 22}
   r: {video: 29}
-  d: {video: 12}
+  d: {video: 16.0}
   w: {assumed: 2}
   priority: 1
   confidence: video
   measured_on: null
-  method: triangulated (primitives.triangulate) from the face/feature centre read in gold frames f274 (~1085,330) + f290 (~1083,330); ring size from f274 (~40 px)
+  method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f274 (~1085,330) + f290 (~1083,330); ring size from f274 (~40 px) | merge 2026-11-28 (fit_upper): d fitted to video masks + recon + owner photos, 2026-11-28'
