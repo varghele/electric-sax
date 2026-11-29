@@ -8,13 +8,17 @@
 # point faces the camera (0 = player side, thumb rest ~22, pearls ~235); increasing theta = counterclockwise seen from
 # the bottom end; r = mm from the tube axis. theta_reference: the real-instrument zero for hand-measured angles.
 #
-# VALUES (schema version 2): a number is either plain (its source is the entry's `confidence`: video | assumed |
-# measured) or {measured: x, video: y, assumed: z} (+ optional raw:/note: describing the reading). The builder takes
-# measured, else video, else assumed – element by element for lists (null = not given) – and reports per feature
-# which one it used (emeo_model --sources). `measured_on: YYYY-MM-DD` is set by the importer.
-#   video    = measured in the promo spin video (clearance-grade, s/theta ~+-1 mm, r and sizes weaker)
-#   assumed  = guessed / by analogy / interpolated
-#   measured = caliper / ruler / strip reading by the owner (taken as-is, NOT rescaled)
+# VALUES (schema version 2): a number is either plain (its source is the entry's `confidence`: measured | photo |
+# video | assumed) or {measured: x, photo: p, video: y, assumed: z} (+ optional raw:/note: describing the reading,
+# unc:/photos: for the photo value). The builder takes measured, else photo, else video, else assumed – element by
+# element for lists (null = not given) – and reports per feature which one it used (emeo_model --sources).
+# `measured_on: YYYY-MM-DD` is set by the importer, `photo_on` by the photo import.
+#   measured = caliper / ruler / strip reading by the owner (real mm, taken as-is, NOT rescaled)
+#   photo    = triangulated from the owner's photos (photomeasure, checked; real mm, NOT rescaled; unc = 1 sigma-ish
+#              uncertainty, photos = photo ids). Same tube frame (s from the bottom ring face, calib theta).
+#   video    = measured in the promo spin video (clearance-grade, s/theta ~+-1 mm, r and sizes weaker; rescaled by k)
+#   assumed  = guessed / by analogy / interpolated (rescaled by k)
+# photo_data (in an entry): photo readings that do not drive geometry. photo_unmapped: photo rows with no feature yet.
 #
 # ENTRIES
 #   posts:     id, rod (the rod it carries), s, theta, r (axis) or standoff (= top of the post above the tube surface,
@@ -25,9 +29,11 @@
 #              tube, constant along the rod -> r_axis(s) = r_tube(s) + standoff - d/2). Legacy free form (s0, theta0,
 #              r0, s1, theta1, r1, posts: [s] | auto) still builds.
 #   disc:      cup / pearl touch: (s, theta, r | standoff) = centre of the OUTER face, d, h thickness, normal radial
-#              turned by tilt (deg, toward +theta) and tilt_s (toward +s); under = brass cylinders [d, h] below it;
+#              turned by tilt (deg, toward +theta) and tilt_s (toward +s); under = brass cylinders [d, h] below it
+#              (under_from: face -> stacked from the outer face, e.g. a pearl's bezel);
 #              stem = chimney down to the tube. Optional outline (below) replaces the circle.
-#   box:       centre (s, theta, r | standoff = top above the tube), size [along s, tangential, radial], tilt/rot.
+#   box:       centre (s, theta, r | standoff = top above the tube), size [along s, tangential, radial], tilt/rot;
+#              s_low (face toward the bottom end) / top_r (r of the outer face) replace s / r when they rank as high.
 #   outline:   (disc, box) optional 2D polygon [[x, y], ...] in mm or outline_file: (csv x,y, path from cad/), x toward
 #              the neck (+s), y toward +theta, seen from outside; extruded inward by h (disc) / size[2] (box); then
 #              (s, theta, r) is the point of the outer face where the outline's (0, 0) lies; rot = in-plane rotation.
@@ -43,14 +49,14 @@
 #   misc_measured: readings that do not drive geometry yet (USB-C, drain, cap boss, weight, fit test ...).
 #   priority:  1 = must measure, 2 = useful, 3 = only for completeness (measuring-kit review, 17 Nov 2026).
 #
-# SCALE: every non-measured length below is mm at scale.reference_mm_per_px. The builder multiplies those by
+# SCALE: every video / assumed length below is mm at scale.reference_mm_per_px. The builder multiplies those by
 # k = active mm_per_px / reference, so `scale.active` alone switches the whole model:
 #   diameter: 0.2968 mm/px (bottom ring Ø57 = 192 px, Nerd-Sniped socket pocket) -> body 521.5 mm (bottom face -> socket rim in this profile; recon_report 523.3 incl. rim haze)
 #   length:   body (bottom face -> socket top) = 483.5 mm as Nerd-Sniped's assembly implies (socket top at y 482.5
 #             with the bottom at y -1) -> 0.2752 mm/px, k 0.927; then the bottom ring is Ø51.9 and would rattle in
 #             his Ø57 pocket. The two scales DISAGREE by 7.3 %; the owner's caliper reading decides (the importer
 #             writes scale.variants.caliper.body_length_mm; then set active: caliper). Measure that FIRST: measured
-#             values are not rescaled, video values are.
+#             and photo values are not rescaled, video / assumed values are.
 version: 2
 scale:
   active: caliper
@@ -139,7 +145,7 @@ circumference_at_s:
   priority: 2
   use_for_profile: true
   measured_on: '2026-11-28'
-  note: 'neck socket receiver at the top end; s 495 is video-scale, the model clamps it to the body end (486)'
+  note: neck socket receiver at the top end; s 495 is video-scale, the model clamps it to the body end (486)
   notes: 'st_socket.od: Owner in chat 2026-11-28: top end diameter ''likely 2.85 cm'' (approximate)'
 - id: st_H
   s: 10.0
@@ -243,6 +249,108 @@ misc_measured:
   ring_height: {value: 13.95, measured_on: '2026-11-19'}
   body_length: {value: 486.0, measured_on: '2026-11-28'}
   cap_protrusion: {value: 2.5, measured_on: '2026-11-28', note: 'Owner in chat 2026-11-28: boss sticks out about 2.5 mm. The charging port (USB-C) sticks out 8.5 mm below the bottom (not a recess). Port housing footprint ≈ 14 × 20 mm (owner, 2026-11-28; photos gave ≈ 13 × 22). USB-C plugs in from the cover''s middle. Owner suggests rounding both up for clearance.'}
+  thumb_hook_face_s: {value: 138.5, measured_on: '2026-11-29', note: 'Owner ruler 2026-11-29 from the bottom ring face: strap thumb face of the thumb hook 138 (maybe 139); photos 138.0 +-0.8. Drives thumb_hook.s_low.'}
+  thumb_rest_tip_s: {value: 97.0, measured_on: '2026-11-29', note: 'Owner ruler 2026-11-29: thumb-rest plate tip about 97 (96.7 likely, can''t measure accurately); photos 96.7 +-0.5. Drives thumb_rest.s_low.'}
+  thumb_hook_curl_tip_s: {value: 134.5, measured_on: '2026-11-29', note: 'Owner ruler 2026-11-29: hook curl tip 134-135 "depending how you measure". UNRESOLVED vs photos 130.9 +-0.6 (tongue tip, extreme point toward the bottom end, r 48.8): probably the top of the bend or parallax (tip ~26 mm above the ruler). Not used; thumb_hook_tongue keeps the photo value.'}
+photo_import:
+  date: '2026-11-29'
+  rows: 115
+  source: build/emeo_scan/photomeasure/update/measurements_for_yaml.json (not in git)
+  frame: 'tube frame of this file: s from the bottom face of the metal ring, theta calib, r from the axis; real mm (not rescaled)'
+  owner_check: 'owner ruler 2026-11-29: thumb face 138 (139), plate tip ~97, curl tip 134-135 (unresolved) -> photo frame confirmed, photo positions win over the video ones (video keys ~4-8 mm higher in s)'
+  note: 'photo values sit in the fields as {photo: x, unc, photos}; non-driving readings in photo_data of the feature; rows without a yaml feature in photo_unmapped'
+photo_unmapped:
+- what: RH hinge-side rod T2 (middle of the 3 parallel tubes) + lower post B2
+  field: line + lower post B2
+  value: [[59.7, 180.1, 47.5], [150, 180.5, 45.2], [190, 180.0, 43.9], [226, 179.5, 42.8]]
+  unc: 1.0
+  status: needs a new yaml rod
+  photos: 231727 231744 233414; 233442 231727 233414 231710
+  source: build/emeo_scan/photomeasure/check_rhrods/values_checked.json
+- what: RH hinge-side rod T1 (theta ~189 of the 3 parallel tubes)
+  field: line
+  value: [[150, 189.1, 44.5], [190, 188.7, 43.3], [226, 188.3, 42.2]]
+  unc: 0.8
+  status: needs a new yaml rod
+  photos: 233428 233417 233414 233422
+  source: build/emeo_scan/photomeasure/check_rhrods/values_checked.json
+- what: free span of the 3 RH-side tubes
+  field: free span of the 3 RH-side tubes
+  value: [139, 240]
+  unc: 4 / 5
+  status: confirmed
+  photos: 233428 233442
+  source: build/emeo_scan/photomeasure/check_rhrods/values_checked.json
+- what: post B4
+  field: '[s, theta, r]'
+  value: [223.6, 198.7, 42.8]
+  unc: 0.8 / 1 deg / 0.9
+  status: confirmed
+  photos: 233417 231727 233428
+  note: post above the bundle; rod not identified
+  source: build/emeo_scan/photomeasure/check_rhrods/values_checked.json
+- what: front F touch head
+  field: '[s, theta, r] / d'
+  value: [[355.26, 199.77, 30.19], 12.13]
+  unc: 0.5/1 deg/0.5 ; 0.4
+  status: confirmed
+  photos: 231710 233435 233442
+  note: LH C cup not present (231710)
+  source: build/emeo_scan/photomeasure/check_top/values_checked.json
+- what: padded cup s430 theta145; palm F or octave, identity open
+  field: '[s, theta, r_top] / d'
+  value: [[429.7, 145.5, 17.1], 18.2]
+  unc: 0.8/2.5 deg/1.0 ; 0.7
+  status: confirmed
+  photos: 233417 231741 231744
+  source: build/emeo_scan/photomeasure/check_top/values_checked.json
+- what: octave post screw head
+  field: '[s, theta, r]'
+  value: [350.6, 71.2, 27.8]
+  unc: 0.5 / 1.5 deg / 0.5
+  status: confirmed
+  photos: 233524 233457 231555
+  source: build/emeo_scan/photomeasure/check_top/values_checked.json
+- what: 'side key P1 (model: side Bb)'
+  field: s_start / s_end / width
+  value: [143.9, 163.7, 10.4]
+  unc: 0.6 / 0.8 / 0.7
+  status: confirmed
+  photos: 231820 233422 233524 231624
+  note: '{"high_theta_edge": {"theta": 309.1, "r": 44.5}, "low_theta_edge": {"theta": 296.4, "r": 39.9}}'
+  source: build/emeo_scan/photomeasure/check_sidekeys/values_checked.json
+- what: 'side key P2 (model: side C)'
+  field: s_start / s_end / width
+  value: [165.7, 186.4, 10.4]
+  unc: 0.6 / 1.0 / 0.7
+  status: confirmed
+  photos: 231820 233422 233524 231624
+  note: '{"high_theta_edge": {"theta": 310.1, "r": 44.7}, "low_theta_edge": {"theta": 297.8, "r": 39.6}}'
+  source: build/emeo_scan/photomeasure/check_sidekeys/values_checked.json
+- what: 'side key P3 (model: high E)'
+  field: s_start / s_end / width
+  value: [189.1, 211.0, 9.3]
+  unc: 0.8 / 2.0 / 0.8
+  status: confirmed
+  photos: 231820 233422 233524 231624
+  note: '{"high_theta_edge": {"theta": 309.7, "r": 47.8}, "low_theta_edge": {"theta": 301.0, "r": 41.4}}'
+  source: build/emeo_scan/photomeasure/check_sidekeys/values_checked.json
+- what: side key LB (long low lever, sandblasted top; identity unresolved)
+  field: s_start / s_end / width
+  value: [146.3, 195.0, 7.3]
+  unc: 1.5 / 2.0 / 1.0
+  status: confirmed
+  photos: 231820 233422 233524 231624
+  note: '{"edges": {"high": {"theta": 293.0, "r": 30.3}, "low": {"theta": 279.2, "r": 30.0}}}'
+  source: build/emeo_scan/photomeasure/check_sidekeys/values_checked.json
+- what: 'side key F# plate (model: high F#)'
+  field: s_start / s_end / width
+  value: [not visible, 135.0, not measured]
+  unc: None / 1.5 / None
+  status: confirmed
+  photos: 231820 233422 233524 231624
+  note: '{"theta_r_end": {"theta": 283, "r": 36}}'
+  source: build/emeo_scan/photomeasure/check_sidekeys/values_checked.json
 posts:
 - id: p_a1
   rod: rod_a
@@ -451,7 +559,7 @@ posts:
 - id: p_b1
   rod: rod_b
   kind: post
-  s: {assumed: 31.2}
+  s: {photo: 21.9, assumed: 31.2, unc: 1.0, photos: 231727 231744 233414, note: 'end post of T3 (= rod_b), ball centre r 49.1 theta 171.6; rough (8.5 px)'}
   theta: {measured: null}
   standoff: {measured: null}
   d: {assumed: 3.5}
@@ -460,6 +568,8 @@ posts:
   confidence: 'assumed (s), video (theta, r: on the rod line, R1)'
   measured_on: null
   method: 'post position assumed (auto: rod end +-3 mm / mid-span); theta/r from the rod line at s (video: theta 175.0, axis r 47.5, top 29.0 above the v1 tube)'
+  photo_on: '2026-11-29'
+  photo_method: 'photo import 2026-11-29 (photomeasure, real mm, tube frame s from the bottom-ring face; checked values with unc in each field); sources: build/emeo_scan/photomeasure/check_rhrods/values_checked.json'
 - id: p_b2
   rod: rod_b
   kind: post
@@ -522,8 +632,8 @@ posts:
   method: 'post position assumed (auto: rod end +-3 mm / mid-span); theta/r from the rod line at s (video: theta 308.0, axis r 45.7, top 29.9 above the v1 tube)'
 - id: p_strap
   kind: post
-  s: {assumed: 279}
-  theta: {assumed: 22}
+  s: {assumed: 271.5}
+  theta: {assumed: 20.0}
   r: {assumed: 24.0}
   standoff: {measured: null}
   d: {assumed: 3.0}
@@ -531,7 +641,7 @@ posts:
   priority: 3
   confidence: assumed
   measured_on: null
-  method: lug carrying the strap ring (not visible in the video); was feature strap_ring_lug (type post)
+  method: 'lug carrying the strap ring (not visible in the video); was feature strap_ring_lug (type post) | photo import 2026-11-29: s/theta assumed under the photo strap ring centre (s 253 real, theta 20)'
 - id: p_ls1
   rod: rod_lh_side
   kind: post
@@ -579,21 +689,26 @@ features:
   confidence: assumed
   measured_on: '2026-11-28'
   method: 'merge 2026-11-28: USB-C charging-port housing on the bottom cover. size/s from the owner (chat 2026-11-28, misc_measured.cap_protrusion): footprint ~20 x 14 mm, 8.5 mm proud below s = 0 (block s -8.5..0, so s = -4.25 is its centre, derived). Position is PHOTO-GRADE: centre ~11.3 mm off the axis (r 12.1 ref = 11.3 real) at theta ~133, long side along theta ~90 (tilt -43), read from the unposed bottom photos 20261128_0016xx relative to the EMEO lettering and oriented with tab_bc1 / cup_bc1 (upper left), rod_c end (lower left) and the p_gl1 ball (right) seen in 001614 (photos/bottom_cover_note.json). The bottom cover can turn, so theta holds only for the cover position in those photos (+-10 deg, +-2 mm). | merge 2026-11-28: added (structural); fitted to video masks + recon + owner photos, 2026-11-28'
+  photo_data: {outer_face_s: {value: -8.8, unc: 1.0, status: confirmed, photos: '233338', note: yaml block s -8.5..0 (owner 8.5); consistent; measured block wins}}
+  photo_on: '2026-11-29'
 - id: pearl_rh1
   kind: touch
   type: disc
   material: pearl
-  s: {video: 110.9}
-  theta: {video: 235.9}
-  r: {video: 44.3}
-  d: {video: 14}
+  s: {photo: 96.8, video: 110.9, unc: 0.4, photos: 233425 231710 233428 233422 233414}
+  theta: {photo: 236.3, video: 235.9, unc: 0.7}
+  r: {photo: 39.9, video: 44.3, unc: 0.4, note: white-face centre}
+  d: {photo: 15.3, video: 14, unc: 0.4, note: white face; outer gold lip 15.8 +-0.3}
   h: {assumed: 2.0}
-  tilt: {video: -30}
-  under: {assumed: [[15, 3]]}
+  tilt: {photo: -24.3, video: -30, unc: 2.0, note: 'normal theta 212 minus centre theta (yaml sign convention: check)'}
+  under: {photo: [[16.0, 4.0]], assumed: [[15, 3]], unc: 0.6 / 0.8, photos: 233414 233425 233428, note: 'RH riser (photo, all RH pearls): bezel d 16.0, pearl rim to bezel bottom 4.0, stacked from the outer face'}
   priority: 1
   confidence: video
   measured_on: null
   method: triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305 (520,115) + f320 (515,205); r agrees with validation/v6_pearls_fit.json (rho 144 px = 42.8 mm, alpha 235-239); d from face-on frames; brass touch cup under it assumed
+  photo_on: '2026-11-29'
+  photo_method: 'photo import 2026-11-29 (photomeasure, real mm, tube frame s from the bottom-ring face; checked values with unc in each field); sources: build/emeo_scan/photomeasure/check_sidekeys/values_checked.json'
+  under_from: face
 - id: pearl_rh2
   kind: touch
   type: disc
@@ -604,82 +719,100 @@ features:
   d: {video: 14}
   h: {assumed: 2.0}
   tilt: {video: -30}
-  under: {assumed: [[15, 3]]}
+  under: {photo: [[16.0, 4.0]], assumed: [[15, 3]], unc: 0.6 / 0.8, photos: 233414 233425 233428, note: 'RH riser (photo, all RH pearls): bezel d 16.0, pearl rim to bezel bottom 4.0, stacked from the outer face'}
   priority: 2
   confidence: video
   measured_on: null
   method: triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305 (605,122) + f320 (597,210); tilt from area peak 195-207 deg (v6_pearls)
+  under_from: face
+  photo_on: '2026-11-29'
+  photo_method: 'photo import 2026-11-29 (photomeasure, real mm, tube frame s from the bottom-ring face; checked values with unc in each field); sources: build/emeo_scan/photomeasure/check_sidekeys/values_checked.json'
 - id: pearl_rh3
   kind: touch
   type: disc
   material: pearl
-  s: {video: 172.3}
-  theta: {video: 240.1}
-  r: {video: 43.4}
-  d: {video: 14}
+  s: {photo: 156.85, video: 172.3, unc: 0.4, photos: 233417 231710 233414 233422 233425}
+  theta: {photo: 236.3, video: 240.1, unc: 0.6}
+  r: {photo: 38.6, video: 43.4, unc: 0.4, note: white-face centre}
+  d: {photo: 15.3, video: 14, unc: 0.3, note: white face; outer gold lip 15.8 +-0.3}
   h: {assumed: 2.0}
-  tilt: {video: -30}
-  under: {assumed: [[15, 3]]}
+  tilt: {photo: -24.3, video: -30, unc: 2.0, note: 'normal theta 212 minus centre theta (yaml sign convention: check)'}
+  under: {photo: [[16.0, 4.0]], assumed: [[15, 3]], unc: 0.6 / 0.8, photos: 233414 233425 233428, note: 'RH riser (photo, all RH pearls): bezel d 16.0, pearl rim to bezel bottom 4.0, stacked from the outer face'}
   priority: 2
   confidence: video
   measured_on: null
   method: triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305 (732,112) + f320 (725,195)
+  photo_on: '2026-11-29'
+  photo_method: 'photo import 2026-11-29 (photomeasure, real mm, tube frame s from the bottom-ring face; checked values with unc in each field); sources: build/emeo_scan/photomeasure/check_sidekeys/values_checked.json'
+  under_from: face
 - id: pearl_lh1
   kind: touch
   type: disc
   material: pearl
-  s: {video: 318.8}
-  theta: {video: 176.6}
-  r: {video: 44.5}
-  d: {video: 17.5}
+  s: {photo: 291.74, video: 318.8, unc: 0.5, photos: 231727 233417 233442 231710 233428 233422 233425 233438 233435}
+  theta: {photo: 175.18, video: 176.6, unc: 1.0, photos: 231727 233417 233442 231710 233428 233422 233425 233438 233435}
+  r: {photo: 39.84, video: 44.5, unc: 0.5, photos: 231727 233417 233442 231710 233428 233422 233425 233438 233435}
+  d: {photo: 15.22, video: 17.5, unc: 0.4, photos: 231727 233417 233442 231710 233428 233422 233425 233438 233435, note: visible pearl}
   h: {assumed: 2.0}
   under: {assumed: [[13, 3]]}
   priority: 3
   confidence: video
   measured_on: null
   method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305 (1229,245) + f320 (1225,320); d from f305 | merge 2026-11-28 (fit_lh): d, r, s, theta fitted to video masks + recon + owner photos, 2026-11-28'
+  photo_on: '2026-11-29'
+  photo_method: 'photo import 2026-11-29 (photomeasure, real mm, tube frame s from the bottom-ring face; checked values with unc in each field); sources: build/emeo_scan/photomeasure/check_top/values_checked.json'
+  photo_data: {bezel_d: {value: 17.1, unc: 0.35, status: new field, photos: 231727 233417 233442 231710 233428 233422 233425 233438 233435, note: 'bezel outside d; its height is not measured, so `under` keeps the assumed stack'}}
 - id: pearl_lh2
   kind: touch
   type: disc
   material: pearl
-  s: {video: 334.5}
-  theta: {video: 194.4}
-  r: {video: 38.3}
-  d: {video: 17.0}
+  s: {photo: 307.3, video: 334.5, unc: 0.5, photos: 231727 233417 233442 231710 233428 233433 233438 233435}
+  theta: {photo: 192.98, video: 194.4, unc: 1.0, photos: 231727 233417 233442 231710 233428 233433 233438 233435}
+  r: {photo: 35.58, video: 38.3, unc: 0.5, photos: 231727 233417 233442 231710 233428 233433 233438 233435}
+  d: {photo: 15.1, video: 17.0, unc: 0.4, photos: 231727 233417 233442 231710 233428 233433 233438 233435, note: visible pearl}
   h: {assumed: 2.0}
   under: {assumed: [[14, 3]]}
   priority: 3
   confidence: video
   measured_on: null
   method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305 (1287,203) + f320 (1284,289) | merge 2026-11-28 (fit_lh): d, r, s, theta fitted to video masks + recon + owner photos, 2026-11-28'
+  photo_on: '2026-11-29'
+  photo_method: 'photo import 2026-11-29 (photomeasure, real mm, tube frame s from the bottom-ring face; checked values with unc in each field); sources: build/emeo_scan/photomeasure/check_top/values_checked.json'
+  photo_data: {bezel_d: {value: 17.05, unc: 0.3, status: new field, photos: 231727 233417 233442 231710 233428 233433 233438 233435, note: 'bezel outside d; its height is not measured, so `under` keeps the assumed stack'}}
 - id: pearl_lh3
   kind: touch
   type: disc
   material: pearl
-  s: {video: 352.7}
-  theta: {video: 187.3}
-  r: {video: 36.0}
-  d: {video: 13.5}
+  s: {photo: 323.07, video: 352.7, unc: 0.5, photos: 231727 233417 233442 231710 233428 233433 233438 233435}
+  theta: {photo: 187.63, video: 187.3, unc: 1.0, photos: 231727 233417 233442 231710 233428 233433 233438 233435}
+  r: {photo: 32.82, video: 36.0, unc: 0.5, photos: 231727 233417 233442 231710 233428 233433 233438 233435}
+  d: {photo: 11.45, video: 13.5, unc: 0.4, photos: 231727 233417 233442 231710 233428 233433 233438 233435, note: visible pearl}
   h: {assumed: 2.0}
   under: {assumed: [[11, 3]]}
   priority: 3
   confidence: video
   measured_on: null
   method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305 (1345,225) + f320 (1344,304) | merge 2026-11-28 (fit_lh): d, r, s, theta fitted to video masks + recon + owner photos, 2026-11-28'
+  photo_on: '2026-11-29'
+  photo_method: 'photo import 2026-11-29 (photomeasure, real mm, tube frame s from the bottom-ring face; checked values with unc in each field); sources: build/emeo_scan/photomeasure/check_top/values_checked.json'
+  photo_data: {bezel_d: {value: 13.3, unc: 0.4, status: new field, photos: 231727 233417 233442 231710 233428 233433 233438 233435, note: 'bezel outside d; its height is not measured, so `under` keeps the assumed stack'}}
 - id: pearl_lh4
   kind: touch
   type: disc
   material: pearl
-  s: {video: 368.5}
-  theta: {video: 194.0}
-  r: {video: 33.3}
-  d: {video: 17.0}
+  s: {photo: 338.46, video: 368.5, unc: 0.5, photos: 231727 233417 233442 231710 233428 233433 233438 233435}
+  theta: {photo: 196.49, video: 194.0, unc: 1.0, photos: 231727 233417 233442 231710 233428 233433 233438 233435}
+  r: {photo: 31.1, video: 33.3, unc: 0.5, photos: 231727 233417 233442 231710 233428 233433 233438 233435}
+  d: {photo: 15.0, video: 17.0, unc: 0.4, photos: 231727 233417 233442 231710 233428 233433 233438 233435, note: visible pearl}
   h: {assumed: 2.0}
   under: {assumed: [[14, 3]]}
   priority: 3
   confidence: video
   measured_on: null
   method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305 (1402,203) + f320 (1394,276), rms 4 px; r raised 30.0 -> 33.0 (assumed) to clear its cup | merge 2026-11-28 (fit_lh): d, r, s, theta fitted to video masks + recon + owner photos, 2026-11-28'
+  photo_on: '2026-11-29'
+  photo_method: 'photo import 2026-11-29 (photomeasure, real mm, tube frame s from the bottom-ring face; checked values with unc in each field); sources: build/emeo_scan/photomeasure/check_top/values_checked.json'
+  photo_data: {bezel_d: {value: 17.2, unc: 0.4, status: new field, photos: 231727 233417 233442 231710 233428 233433 233438 233435, note: 'bezel outside d; its height is not measured, so `under` keeps the assumed stack'}}
 - id: cup_rh1
   kind: cup
   type: disc
@@ -725,56 +858,66 @@ features:
 - id: cup_bc1
   kind: cup
   type: disc
-  s: {video: 44.2787}
-  theta: {video: 232.7918}
-  r: {video: 38.1034}
-  d: {video: 50.0}
+  s: {photo: 39.35, video: 44.2787, unc: 0.3, photos: 233428 231710 233422}
+  theta: {photo: 226.0, video: 232.7918, unc: 0.6, photos: 233428 231710 233422}
+  r: {photo: 37.05, video: 38.1034, unc: 0.7, photos: 233428 231710 233422, note: rim-circle centre}
+  d: {photo: 42.4, video: 50.0, unc: 0.5, photos: 233428 231710 233422, note: 'outer, true 42.3-42.8'}
   h: {assumed: 6}
-  tilt: {video: 0.1226}
+  tilt: {photo: 3.2, video: 0.1226, unc: 2.0, note: photo tilt = face normal theta 229.2 - centre theta 226.0 (tilt toward +theta)}
   stem: {d: {assumed: 30}}
   priority: 1
   confidence: video
   measured_on: null
   method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f305 (305,153) + f320 (302,228); face-on ~224 deg; d from f320 (150 px) | merge 2026-11-28 (fit_low): d, r, s, theta, tilt fitted to video masks + recon + owner photos, 2026-11-28'
+  photo_on: '2026-11-29'
+  photo_method: 'photo import 2026-11-29 (photomeasure, real mm, tube frame s from the bottom-ring face; checked values with unc in each field); sources: build/emeo_scan/photomeasure/check_bottom/values_checked.json'
+  photo_data: {rim_band_h: {value: 4.0, unc: 1.0, status: rough, photos: 233414 233428, note: height of the visible rim band; full cup depth not settled}}
 - id: tab_bc1
   kind: key
   type: box
-  s: {video: 20.126}
-  theta: {video: 223.909}
+  s: {photo: 18.25, video: 20.126, unc: 0.6, photos: 231727 233425 233414 233422, note: centre of the outer face s 11.1-25.4}
+  theta: {photo: 222.9, video: 223.909, unc: 1.0, photos: 231727 233425 233414 233422, note: face theta 218.0-227.9}
   standoff: {video: 4.9253}
-  size: {video: [27.0, 9.5, 3.2]}
+  size: {photo: [14.25, 7.4, null], video: [27.0, 9.5, null], unc: [0.6, 0.6, null], photos: 231727 233425 233414 233422, assumed: [null, null, 7.0], note: 'size[2] assumed 7.0 (x k = 6.5 real): the tab reaches down from its photo outer face r 43 to the cup_bc1 face it belongs to; the video thickness 3.2 was dropped because with the photo r it left the tab floating ~3 mm above the cup (thickness not visible in the photos)'}
   priority: 2
   confidence: video
   measured_on: null
   method: 'fit_low: flat foot/lever tab of cup_bc1 reaching over the bottom ring (gold f309-f325, s ~3-28 real) | merge 2026-11-28 (fit_low): s, standoff, theta fitted to video masks + recon + owner photos, 2026-11-28'
+  photo_on: '2026-11-29'
+  photo_method: 'photo import 2026-11-29 (photomeasure, real mm, tube frame s from the bottom-ring face; checked values with unc in each field); sources: build/emeo_scan/photomeasure/check_bottom/values_checked.json'
+  top_r: {photo: 43.0, unc: 0.8, photos: 231727 233425 233414 233422, note: outer face r; thickness not visible}
 - id: cup_low1
   kind: cup
   type: disc
-  s: {video: 56.8974}
-  theta: {video: 130.8194}
-  r: {assumed: 24.5, video: 41.0585}
-  d: {video: 36.0}
+  s: {photo: 46.0, video: 56.8974, unc: 1.3, photos: 231744 231803 231758 233414, note: low Bb}
+  theta: {photo: 127.0, video: 130.8194, unc: 2.5, photos: 231744 233414/233417}
+  r: {photo: 33.5, video: 41.0585, assumed: 24.5, unc: 2.5, photos: 231744 233414 231803, note: 'top-rim (top-face) height, not the pad centre; wide: Bb/C# fits inconsistent'}
+  d: {photo: 31.0, video: 36.0, unc: 1.0, photos: 231803 231758 231744, note: outer diameter}
   h: {assumed: 5}
-  tilt: {video: -5.1469}
+  tilt: {photo: 0.0, video: -5.1469, unc: 8.0, photos: joint fits, note: face normal radial (claimed 8 deg tilt rejected); tilt along s 0 +-4}
   stem: {d: {assumed: 16}}
   priority: 1
   confidence: video (position), assumed (r)
   measured_on: null
   method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f292/f298/f304 (rms 4 px); face-on 142-159 deg -> tilt +45; r raised 21.5 -> 24.5 (assumed): a 4 mm radial standoff (r 29-30) put ~50 % of the cup outside the hull, so the low cups stay near their triangulated r on a short slanted chimney | merge 2026-11-28 (fit_low): r, s, theta, tilt fitted to video masks + recon + owner photos, 2026-11-28 | merge 2026-11-28: d set via shared d_low (fit_low), fitted to video masks + recon + owner photos, 2026-11-28'
+  photo_on: '2026-11-29'
+  photo_method: 'photo import 2026-11-29 (photomeasure, real mm, tube frame s from the bottom-ring face; checked values with unc in each field); sources: build/emeo_scan/photomeasure/check_lowcups/values_checked.json'
 - id: cup_low2
   kind: cup
   type: disc
-  s: {video: 91.7758}
-  theta: {video: 130.8194}
-  r: {assumed: 24.5, video: 41.0585}
-  d: {video: 36.0}
+  s: {photo: 79.8, video: 91.7758, unc: 0.9, photos: 231744 231803 231758 233414, note: low B}
+  theta: {photo: 128.0, video: 130.8194, unc: 2.5, photos: 231744 233414/233417}
+  r: {photo: 33.0, video: 41.0585, assumed: 24.5, unc: 2.0, photos: 231744 233414 231803, note: 'top-rim (top-face) height, not the pad centre; wide: Bb/C# fits inconsistent'}
+  d: {photo: 30.6, video: 36.0, unc: 1.0, photos: 231803 231758 231744, note: outer diameter}
   h: {assumed: 5}
-  tilt: {video: -5.1469}
+  tilt: {photo: 0.0, video: -5.1469, unc: 8.0, photos: joint fits, note: face normal radial (claimed 8 deg tilt rejected); tilt along s 0 +-4}
   stem: {d: {assumed: 16}}
   priority: 1
   confidence: video (position), assumed (r)
   measured_on: null
   method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f292/f298/f304 (rms 2.5 px); r raised 21.5 -> 24.5 (assumed): a 4 mm radial standoff (r 29-30) put ~50 % of the cup outside the hull, so the low cups stay near their triangulated r on a short slanted chimney | merge 2026-11-28 (fit_low): r, s, theta, tilt fitted to video masks + recon + owner photos, 2026-11-28 | merge 2026-11-28: d set via shared d_low (fit_low), fitted to video masks + recon + owner photos, 2026-11-28'
+  photo_on: '2026-11-29'
+  photo_method: 'photo import 2026-11-29 (photomeasure, real mm, tube frame s from the bottom-ring face; checked values with unc in each field); sources: build/emeo_scan/photomeasure/check_lowcups/values_checked.json'
 - id: rod_a
   kind: rod
   type: rod
@@ -878,17 +1021,49 @@ features:
   confidence: video (position), assumed (r)
   measured_on: null
   method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f256 (755,250) f262 (760,270) f362 (755,180), rms 3.8 px; r raised 23.7 -> 27.7: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass) | merge 2026-11-28 (fit_rh): d, r, s, theta fitted to video masks + recon + owner photos, 2026-11-28'
+  photo_data: {guard_rim: {value: [163.0, 19.2, 42.0], unc: 0.5 / 0.4 / 0.5, status: new field, photos: 233457 233338 233509 233502 233334 233511 233352 231624, note: guard (new field) rim circle centre s / R / max r; high F# guard dome over cup_p2; height above body 19.9 +-0.6}, guard_hole: {value: [[162.4, 46.6, 38.1], 5.6], unc: 0.3/1.2 deg/0.4 ; 0.2, status: new field, photos: 231758 231820 231648 231808, note: 'guard hole [s, theta, r] / d'}, guard_feet: {value: [[140.5, 45.0], [185.1, 50.0]], unc: '1.5 / 0.6 mm, 3 / 2 deg', status: new field, photos: 231648 231803 231758, note: 'guard feet s (low / high), theta'}}
+  photo_on: '2026-11-29'
 - id: thumb_rest
   kind: plate
   type: box
-  s: {video: 134.8037}
-  theta: {video: 18.1009}
+  s: {photo: 118.85, video: 134.8037, unc: 0.8, photos: 231555 233457 233509 235120 (edges); tip 231758 231803 235120 233334 233502 233511 233352, note: plate centre derived = (tip 96.7 + end ~141.0)/2; end s is photo-1st (hidden under the strap root)}
+  theta: {photo: 19.6, video: 18.1009, unc: 0.8, photos: 231555 233457 233509 233511 231758 231803 233319 235120, note: mid of the triangulated edges theta 0.0 / 39.1}
   r: {assumed: 21.5, video: 25.8186}
-  size: {video: [49.532, 19.9093, 6.0], assumed: [null, null, 4]}
+  size: {photo: [44.3, 18.0, null], video: [49.532, 19.9093, 6.0], assumed: [null, null, 4], unc: [1.0, 1.0, null], photos: 231555 + 233457/233509/233511 pairs}
   priority: 1
   confidence: video
-  measured_on: null
+  measured_on: '2026-11-29'
   method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames (screw head) f256/f262/f362, rms 7 px; plate outline from satin f0 (~150 x 60 px); r set so the plate sits on the tube (assumed) | merge 2026-11-28 (fit_rh): r, s, size.0, size.1, size.2, theta fitted to video masks + recon + owner photos, 2026-11-28'
+  photo_on: '2026-11-29'
+  photo_method: 'photo import 2026-11-29 (photomeasure, real mm, tube frame s from the bottom-ring face; checked values with unc in each field); sources: build/emeo_scan/photomeasure/check_hook/values_checked.json'
+  photo_data: {size.0_note: {value: 44.3, unc: 1.0, status: derived, photos: as above, note: tip s 96.7 to end s ~141 (end photo-1st)}, size.1_note: {value: 18.0, unc: 1.0, status: confirmed, photos: 231555 + 233457/233509/233511 pairs, note: 3D distance of the edge lines at r ~26.8}, tip: {value: [96.7, 21.8, 25.1], unc: 0.5 / 1.5 deg / 0.5, status: new field, photos: 231758 231803 235120 233334 233502 233511 233352, note: 'tip point [s, theta, r]; s drives via s_low, theta/r not used'}}
+  top_r: {photo: 26.8, unc: 1.0, photos: 4 view pairs from 4 pose groups, note: 'outer (top) face r of the plate: r of the visible rim line near s 125-132 (= 4.4 +-1.1 above the tube); standoff and thickness NOT separable; drives the plate (centre r = top_r - size[2]/2)'}
+  s_low: {measured: 97.0, photo: 96.7, unc: 0.5, photos: 231758 231803 235120 233334 233502 233511 233352, raw: 'owner ruler 2026-11-29 from the bottom ring face: plate tip "about 97 (96.7 likely, can''t measure accurately)"', note: 'plate tip (end toward the bottom); with size[0] it sets the plate centre'}
+- id: thumb_hook
+  kind: plate
+  type: box
+  s_low: {measured: 138.5, photo: 138.0, unc: 0.8, photos: 231820 231648 231624 231744, raw: 'owner ruler 2026-11-29 from the bottom ring face: strap thumb face 138 (maybe 139) -> 138.5 +-0.5'}
+  theta: {photo: 20.0, unc: 1.5, note: photo-1st (not independently re-measured)}
+  top_r: {photo: 48.8, unc: 1.0, note: tongue tip r used as the top of the upright; the top of the curl is probably a little higher (not measured)}
+  size: {photo: [2.2, 17.0, null], assumed: [null, null, 23.8], unc: [0.3, 1.5, null], note: 'size[2]: assumed, from inside the plate (r ~25) up to top_r; strap straight over r 33.5-43 (photo)'}
+  priority: 1
+  confidence: photo
+  measured_on: '2026-11-29'
+  photo_on: '2026-11-29'
+  photo_data: {back_face_s: {value: 140.2, unc: 0.8, status: confirmed}, straight_r_range: {value: [33.5, 43.0], status: consistent}}
+  method: 'thumb hook strap upright on the thumb-rest plate: thumb face s, thickness, width, theta from photos (build/emeo_scan/photomeasure/check_hook/values_checked.json); owner ruler check 2026-11-29 of the thumb face (measured wins). Simple box, the curl is the separate thumb_hook_tongue.'
+- id: thumb_hook_tongue
+  kind: plate
+  type: box
+  s_low: {photo: 130.9, unc: 0.6, photos: 233520 231808 233334 (+233524 233502; profile 231820 231648 231624), note: 'tongue tip = the extreme point of the curl toward the bottom end. UNRESOLVED: owner ruler 2026-11-29 read 134-135 "depending how you measure" (probably the top of the bend, or parallax: the tip is ~26 mm above the ruler); photo value kept'}
+  theta: {photo: 20.0, unc: 1.5}
+  top_r: {photo: 48.8, unc: 1.0, note: height above the tube 26.4 +-1.1; the two pose groups disagree by ~1.2 mm in r}
+  size: {photo: [9.3, 17.0, null], assumed: [null, null, 2.2], note: 'size[0] = back face 140.2 - tip 130.9 (photo); size[2] thickness assumed = strap thickness'}
+  priority: 2
+  confidence: photo
+  measured_on: null
+  photo_on: '2026-11-29'
+  method: curled tongue of the thumb hook as a flat box from the tip to the strap back face, outer face at the tip r (build/emeo_scan/photomeasure/check_hook/values_checked.json); the curl shape itself is not modelled
 - id: thumb_rest_screw
   kind: plate
   type: disc
@@ -900,7 +1075,8 @@ features:
   priority: 3
   confidence: video
   measured_on: null
-  method: 'screw head of the thumb rest, same triangulation | merge 2026-11-28 (fit_rh): d, r fitted to video masks + recon + owner photos, 2026-11-28'
+  method: 'screw head of the thumb rest, same triangulation | merge 2026-11-28 (fit_rh): d, r fitted to video masks + recon + owner photos, 2026-11-28 | photo import 2026-11-29: assumed screw shank (stem d 4) down into the plate/tube so the head stays attached after the plate moved to its photo top r 26.8 (the head itself is hidden under band A in the photos)'
+  stem: {d: {assumed: 4.0}}
 - id: cup_ua
   kind: cup
   type: disc
@@ -949,16 +1125,18 @@ features:
 - id: octave_touch
   kind: touch
   type: disc
-  s: {video: 382.1}
-  theta: {video: 28.1}
-  r: {video: 23.5}
-  d: {video: 27.0}
+  s: {photo: 350.13, video: 382.1, unc: 0.5, photos: 233334 233511 233457 233524 231808 233343}
+  theta: {photo: 22.8, video: 28.1, unc: 1.0}
+  r: {photo: 23.19, video: 23.5, unc: 0.5}
+  d: {photo: 21.07, video: 27.0, unc: 0.4, note: 'top-face (dish) d; outside incl. skirt larger, not measured'}
   h: {assumed: 3}
   stem: {d: {assumed: 8}}
   priority: 3
   confidence: video
   measured_on: null
   method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f362 (1440,190) + f256 (1445,255), rms 2 px | merge 2026-11-28 (fit_lh): d, r, s, theta fitted to video masks + recon + owner photos, 2026-11-28'
+  photo_on: '2026-11-29'
+  photo_method: 'photo import 2026-11-29 (photomeasure, real mm, tube frame s from the bottom-ring face; checked values with unc in each field); sources: build/emeo_scan/photomeasure/check_top/values_checked.json'
 - id: black_box
   kind: block
   type: box
@@ -974,6 +1152,8 @@ features:
   tilt: {video: -29.69}
   rot: {video: -3.69}
   tilt_s: {video: 0.0}
+  photo_data: {gsharp_pearl: {value: [[276.7, 146.9, 48.7], [23.4, 10.3]], unc: 0.6/1 deg/0.6 ; 0.4, status: new field, photos: 233417 233442 233438 233428 231744 231741, note: 'G# pearl (new field) centre [s, theta, r] / size; normal tube (-0.037, 0.039, -0.999), 31 deg from radial'}, plate_corners: {value: [[255.9, 142.4, 51.7], [269.85, 144.5, 49.9], [252.1, 160.9, 46.5], [266.85, 165.0, 45.2]], unc: 's 0.5, theta 1.0 deg, r 0.6 (U_TR weaker)', status: new field, photos: 233442 231727 233438 233417 231710, note: 'plate corners D_TL D_TR U_TL U_TR [s, theta, r]'}, rollers: {value: {SR2: [258.6, 267.0, 142.9, 52.4], SR1: [258.1, 265.8, 147.2, 49.0], long: [[253.2, 135.8, 62.4], [248.3, 154.2, 49.8]], d_short: 4.0}, unc: 'ends 0.6-1.5, d 0.7', status: new field, photos: 233442 231727 233438 233417, note: 'rollers SR2 / SR1 / long [s0, s1 or ends, theta, r] d'}, material: {value: polished gold (only the G# oval is pearl), status: confirmed, photos: 233442 231727 231710 233417 233438, note: material of the touch plates}}
+  photo_on: '2026-11-29'
 - id: fork_key
   kind: touch
   type: box
@@ -1040,10 +1220,10 @@ features:
 - id: cup_lh1
   kind: cup
   type: disc
-  s: {assumed: 323, video: 303.0}
-  theta: {assumed: 172, video: 206.0}
-  r: {assumed: 24.7, video: 30.0}
-  d: {assumed: 24, video: 26.0}
+  s: {photo: 277.87, video: 303.0, assumed: 323, unc: 0.8, photos: projection test 233433 233422 233425 233414 231710 233428}
+  theta: {photo: 206.09, video: 206.0, assumed: 172, unc: 1.5}
+  r: {photo: 27.78, video: 30.0, assumed: 24.7, unc: 0.8, photos: projection test 233433 233422 233425 233414 231710 233428, note: rim circle}
+  d: {photo: 24.28, video: 26.0, assumed: 24, unc: 0.4, photos: projection test 233433 233422 233425 233414 231710 233428, note: rim circle}
   h: {assumed: 4}
   tilt: {assumed: -20, video: 0.0}
   stem: {d: {assumed: 18}}
@@ -1051,13 +1231,15 @@ features:
   confidence: assumed
   measured_on: null
   method: 'LH pad cup under its pearl, placed by analogy with the RH stack (pearl +5 mm in s, -5 deg, r ~23); visible in f305/f320 but not triangulated; r raised 24 -> 24.7: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass) | merge 2026-11-28 (fit_lh): d, r, s, theta, tilt fitted to video masks + recon + owner photos, 2026-11-28'
+  photo_on: '2026-11-29'
+  photo_method: 'photo import 2026-11-29 (photomeasure, real mm, tube frame s from the bottom-ring face; checked values with unc in each field); sources: build/emeo_scan/photomeasure/check_top/values_checked.json'
 - id: cup_lh2
   kind: cup
   type: disc
-  s: {assumed: 340, video: 336.0}
-  theta: {assumed: 192, video: 210.7}
-  r: {assumed: 24.1, video: 27.7}
-  d: {assumed: 24, video: 25.5}
+  s: {photo: 308.69, video: 336.0, assumed: 340, unc: 0.5, photos: projection test 233433 233422 233425 233414 231710 233428}
+  theta: {photo: 211.38, video: 210.7, assumed: 192, unc: 1.0}
+  r: {photo: 25.94, video: 27.7, assumed: 24.1, unc: 0.5, photos: projection test 233433 233422 233425 233414 231710 233428, note: rim circle}
+  d: {photo: 24.08, video: 25.5, assumed: 24, unc: 0.3, photos: projection test 233433 233422 233425 233414 231710 233428, note: rim circle}
   h: {assumed: 4}
   tilt: {assumed: -20, video: 0.0}
   stem: {d: {assumed: 18}}
@@ -1065,6 +1247,8 @@ features:
   confidence: assumed
   measured_on: null
   method: 'LH pad cup under its pearl, placed by analogy with the RH stack (pearl +5 mm in s, -5 deg, r ~23); visible in f305/f320 but not triangulated; r raised 24 -> 24.1: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass) | merge 2026-11-28 (fit_lh): d, r, s, theta, tilt fitted to video masks + recon + owner photos, 2026-11-28'
+  photo_on: '2026-11-29'
+  photo_method: 'photo import 2026-11-29 (photomeasure, real mm, tube frame s from the bottom-ring face; checked values with unc in each field); sources: build/emeo_scan/photomeasure/check_top/values_checked.json'
 - id: cup_lh3
   kind: cup
   type: disc
@@ -1079,13 +1263,15 @@ features:
   confidence: assumed
   measured_on: null
   method: 'LH pad cup under its pearl, placed by analogy with the RH stack (pearl +5 mm in s, -5 deg, r ~23); visible in f305/f320 but not triangulated; r raised 23 -> 23.9: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass) | merge 2026-11-28 (fit_lh): d, r, s, theta, tilt fitted to video masks + recon + owner photos, 2026-11-28'
+  photo_data: {present: {value: no separate LH bis cup seen (233433), status: 'confirmed (moderate): consider skip', photos: '233433', note: 'photos (moderate): no separate LH bis cup seen; kept in the model (arm_lh3 refers to it) until confirmed'}}
+  photo_on: '2026-11-29'
 - id: cup_lh4
   kind: cup
   type: disc
-  s: {assumed: 373, video: 369.4}
-  theta: {assumed: 195, video: 205.0}
-  r: {assumed: 23.6, video: 27.6}
-  d: {assumed: 24, video: 25.5}
+  s: {photo: 339.89, video: 369.4, assumed: 373, unc: 0.5, photos: projection test 233433 233422 233425 233414 231710 233428}
+  theta: {photo: 206.18, video: 205.0, assumed: 195, unc: 1.0}
+  r: {photo: 26.15, video: 27.6, assumed: 23.6, unc: 0.5, photos: projection test 233433 233422 233425 233414 231710 233428, note: rim circle}
+  d: {photo: 24.11, video: 25.5, assumed: 24, unc: 0.3, photos: projection test 233433 233422 233425 233414 231710 233428, note: rim circle}
   h: {assumed: 4}
   tilt: {assumed: -20, video: 0.0}
   stem: {d: {assumed: 18}}
@@ -1093,20 +1279,24 @@ features:
   confidence: assumed
   measured_on: null
   method: 'LH pad cup under its pearl, placed by analogy with the RH stack (pearl +5 mm in s, -5 deg, r ~23); visible in f305/f320 but not triangulated; r raised 22 -> 23.6: tone-hole chimney + 4 mm standoff under the cup (assumed, polish pass) | merge 2026-11-28 (fit_lh): d, r, s, theta, tilt fitted to video masks + recon + owner photos, 2026-11-28'
+  photo_on: '2026-11-29'
+  photo_method: 'photo import 2026-11-29 (photomeasure, real mm, tube frame s from the bottom-ring face; checked values with unc in each field); sources: build/emeo_scan/photomeasure/check_top/values_checked.json'
 - id: cup_low3
   kind: cup
   type: disc
-  s: {assumed: 120, video: 150.377}
-  theta: {assumed: 104.5, video: 130.8194}
-  r: {assumed: 24.5, video: 41.0585}
-  d: {assumed: 34, video: 36.0}
+  s: {photo: 135.0, video: 150.377, assumed: 120, unc: 2.5, photos: 231744 231803 231758 233414, note: low C#}
+  theta: {photo: 130.0, video: 130.8194, assumed: 104.5, unc: 4.0, photos: 231744 233414/233417}
+  r: {photo: 31.5, video: 41.0585, assumed: 24.5, unc: 2.5, photos: 231744 233414 231803, note: 'top-rim (top-face) height, not the pad centre; wide: Bb/C# fits inconsistent'}
+  d: {photo: 28.8, video: 36.0, assumed: 34, unc: 1.5, photos: 231803 231758 231744, note: 'outer diameter (single view, probably a lower bound)'}
   h: {assumed: 5}
-  tilt: {assumed: 45, video: -5.1469}
+  tilt: {photo: 0.0, video: -5.1469, assumed: 45, unc: 8.0, photos: joint fits, note: face normal radial (claimed 8 deg tilt rejected); tilt along s 0 +-4}
   stem: {d: {assumed: 16}}
   priority: 1
   confidence: assumed
   measured_on: null
   method: 'third cup of the low row, s from its x in f292/f304, theta/r copied from cup_low1/2; r raised 21.5 -> 24.5 (assumed): a 4 mm radial standoff (r 29-30) put ~50 % of the cup outside the hull, so the low cups stay near their triangulated r on a short slanted chimney | merge 2026-11-28 (fit_low): r, s, theta, tilt fitted to video masks + recon + owner photos, 2026-11-28 | merge 2026-11-28: d set via shared d_low (fit_low), fitted to video masks + recon + owner photos, 2026-11-28'
+  photo_on: '2026-11-29'
+  photo_method: 'photo import 2026-11-29 (photomeasure, real mm, tube frame s from the bottom-ring face; checked values with unc in each field); sources: build/emeo_scan/photomeasure/check_lowcups/values_checked.json'
 - id: arm_low2
   kind: arm
   type: arm
@@ -1130,15 +1320,18 @@ features:
 - id: spatula_low
   kind: touch
   type: box
-  s: {video: 87.2122}
-  theta: {video: 276.6817}
+  s: {photo: 74.7, video: 87.2122, unc: 1.0, photos: 231820 231710, note: centre of the extent s 55.9-93.5}
+  theta: {photo: 269.0, video: 276.6817, unc: 2.0, photos: 231820 231710}
   standoff: {video: 25.1}
-  size: {video: [43.6614, 31.6378, 4.0]}
+  size: {photo: [37.6, null, null], video: [43.6614, 31.6378, 4.0], unc: [1.4, null, null], photos: 231820 231710}
   tilt: {video: -2.6489}
   priority: 1
   confidence: video
   measured_on: null
   method: 'fit_low (overnight): roller spatula (two plates with black rollers) of the low-key table, seen in gold f325-f344 and in the 2DGS recon (s 58-95 real, theta 255-300, top ~22 above the tube); box stand-in, fitted to the video masks | merge 2026-11-28 (fit_low): s, size.0, size.1, standoff, theta, tilt fitted to video masks + recon + owner photos, 2026-11-28'
+  photo_on: '2026-11-29'
+  photo_method: 'photo import 2026-11-29 (photomeasure, real mm, tube frame s from the bottom-ring face; checked values with unc in each field); sources: build/emeo_scan/photomeasure/check_bottom/values_checked.json'
+  photo_data: {topology: {value: 'two separate touches, each with its own black roller', status: confirmed, photos: 231820 231710 233428 233422 233425, note: model keeps one box for both touches}}
 - id: spatula_low_arm
   kind: arm
   type: arm
@@ -1223,13 +1416,16 @@ features:
   kind: rod
   type: rod
   between: [p_b1, p_b3]
-  line: {video: [[28.2, 171.1409, 50.9479], [320.1, 174.8902, 47.0467]]}
+  line: {photo: [[21.9, 171.6, 49.1], [226.0, 170.7, 43.2]], video: [[28.2, 171.1409, 50.9479], [320.1, 174.8902, 47.0467]], unc: post 1.0 mm; line 1.2 mm, photos: 231727 231744 233414 (B1); 233442 233428 231727 233414 (T3), note: real mm; first point = post p_b1 ball centre}
   standoff: {measured: null}
-  d: {assumed: 4}
+  d: {photo: 3.8, assumed: 4, unc: 0.5, photos: 233414 233442}
   priority: 1
   confidence: video
   measured_on: null
   method: 'primitives.fit_rod: straight line through the KLT 3D points of that rod (rms 0.7-5 mm), ends = extent of the points; carried by the posts with rod: rod_b; line = rod ends [s, theta, r]; standoff = top of the rod above the tube (R2) | merge 2026-11-28 (fit_rods): line.0.1, line.0.2, line.1.1, line.1.2 fitted to video masks + recon + owner photos, 2026-11-28'
+  photo_on: '2026-11-29'
+  photo_method: 'photo import 2026-11-29 (photomeasure, real mm, tube frame s from the bottom-ring face; checked values with unc in each field); sources: build/emeo_scan/photomeasure/check_rhrods/values_checked.json'
+  ends: {photo: [21.9, null], video: [28.2, 320.1], note: low end at p_b1 (photo); the high end keeps the video line end (the rod runs on to the LH table)}
 - id: rod_c
   kind: rod
   type: rod
@@ -1269,12 +1465,14 @@ features:
 - id: strap_ring
   kind: ring
   type: ring
-  s: {video: 279}
-  theta: {video: 22}
-  r: {video: 29}
-  d: {video: 16.0}
-  w: {assumed: 2}
+  s: {photo: 253.0, video: 279, unc: 0.4, photos: 233524 231803}
+  theta: {photo: 20.0, video: 22, unc: 5.0, photos: 233524 233319 231555, note: stands up; plane contains the axis}
+  r: {photo: 26.4, video: 29, unc: 0.6, photos: 233453 233326 233524, note: ring centre r = top r 34.2 - OD/2}
+  d: {photo: 15.6, video: 16.0, unc: 0.3, photos: 231803 233524, note: outer}
+  w: {photo: 2.8, assumed: 2, unc: 0.2, photos: '233524', note: wire; inner d 10.0 +-0.3}
   priority: 1
   confidence: video
   measured_on: null
   method: 'triangulated (primitives.triangulate) from the face/feature centre read in gold frames f274 (~1085,330) + f290 (~1083,330); ring size from f274 (~40 px) | merge 2026-11-28 (fit_upper): d fitted to video masks + recon + owner photos, 2026-11-28'
+  photo_on: '2026-11-29'
+  photo_method: 'photo import 2026-11-29 (photomeasure, real mm, tube frame s from the bottom-ring face; checked values with unc in each field); sources: build/emeo_scan/photomeasure/check_guard/values_checked.json'

@@ -4,18 +4,19 @@
     cd cad && python -m tools.emeo_from_video.emeo_model --validate # + IoU / precision / recall, hull check,
                                                                     #   side-by-side renders (diag/simple_vs_frame_*)
     cd cad && python -m tools.emeo_from_video.emeo_model --scale length   # override scale.active
-    cd cad && python -m tools.emeo_from_video.emeo_model --sources  # which value (measured/video/assumed) each field used
+    cd cad && python -m tools.emeo_from_video.emeo_model --sources  # which value (measured/photo/video/assumed) each field used
 
 A turned body (lathe profile) plus discs (key cups, pearl touches), rods on posts, arms, boxes and plates. Positions
 are in the tube frame of primitives.py: s along the axis from the bottom face, theta = calib angle at which the
 point faces the camera, r = distance from the tube axis.
 
 Values (schema version 2, see the yaml header): every numeric field is either a plain number (its source is the
-entry's `confidence`) or a dict {measured: x, video: y, assumed: z} (optionally `raw:` / `note:` for the reading
-it came from). The builder takes `measured` if present, else `video`, else `assumed`, element by element for
-lists, and logs per feature which one it used (`--sources`, emeo_simple_report.json -> sources).
-Lengths that are not `measured` are mm at the reference scale and get multiplied by k = active mm_per_px /
-reference, so ONE number (scale.active) rescales the model; measured lengths are taken as they are.
+entry's `confidence`) or a dict {measured: x, photo: p, video: y, assumed: z} (optionally `raw:` / `note:` for the
+reading it came from, `unc:` / `photos:` for the photo value). The builder takes `measured` if present, else `photo`,
+else `video`, else `assumed`, element by element for lists, and logs per feature which one it used (`--sources`,
+emeo_simple_report.json -> sources). Lengths that are `video` or `assumed` are mm at the reference scale and get
+multiplied by k = active mm_per_px / reference, so ONE number (scale.active) rescales the model; `measured` and
+`photo` lengths are real mm and are taken as they are (REAL).
 
 Derived values (measuring-kit review, rules R1-R7):
   R1 a post with `rod:` and no own theta/r sits on that rod's video line at its s.
@@ -26,6 +27,9 @@ Derived values (measuring-kit review, rules R1-R7):
      follow when the referenced cup or touch is measured.
   R7 measured stations in `circumference_at_s` (caliper OD, else strip circumference) correct the body profile; the video/assumed
      profile shape is kept between them (correction interpolated, faded to 0 20 mm outside the outermost station).
+Box extras: `s_low` (s of the face toward the bottom end, centre = s_low + size[0]/2) and `top_r` (r of the outer
+face, centre r = top_r - size[2]/2) replace s / r / standoff when their source ranks at least as high.
+Disc extra: `under_from: face` stacks the `under` cylinders from the outer face instead of below the disc.
 
 Outputs (global frame: Y up along the EMEO, tube axis at x = z = 0, bottom face at frame.y_bottom, rotation
 about Y as emeo_hull.stl):
@@ -46,8 +50,21 @@ CAD = Path(__file__).resolve().parents[2]
 YAML = CAD / 'components' / 'emeo_model.yaml'
 MATERIALS = ('brass', 'pearl', 'black')
 SEG = 48
-SRC = ('measured', 'video', 'assumed')
-SRC_EXTRA = ('raw', 'note')               # allowed bookkeeping keys inside a value dict
+SRC = ('measured', 'photo', 'video', 'assumed')     # precedence, highest first
+REAL = ('measured', 'photo')              # real mm, not rescaled by k
+SRC_EXTRA = ('raw', 'note', 'unc', 'photos')   # allowed bookkeeping keys inside a value dict
+
+
+def is_real(src):
+    return str(src).split(' ')[0] in REAL
+
+
+def rank(src):
+    """precedence index of a source label (lists: best element; unknown / None: after assumed)."""
+    if isinstance(src, list):
+        return min((rank(s) for s in src if s), default=len(SRC))
+    s = str(src or '').split(' ')[0]
+    return SRC.index(s) if s in SRC else len(SRC)
 
 
 # ------------------------------------------------------------------------------------- parameters
@@ -56,7 +73,7 @@ def load(path=YAML):
 
 
 def scale_factor(P, active=None):
-    """-> (k, mm_per_px, label). k multiplies every non-measured length."""
+    """-> (k, mm_per_px, label). k multiplies every video / assumed length."""
     sc = P['scale']; ref = float(sc['reference_mm_per_px'])
     name = active or sc['active']; v = sc['variants'][name]
     if v.get('mm_per_px'):
@@ -108,8 +125,8 @@ def _scaled(v, src, k):
     if v is None:
         return None
     if isinstance(src, list):
-        return np.array([np.asarray(x, float) * (1.0 if s == 'measured' else k) for x, s in zip(v, src)], dtype=float)
-    f = 1.0 if src == 'measured' else k
+        return np.array([np.asarray(x, float) * (1.0 if is_real(s) else k) for x, s in zip(v, src)], dtype=float)
+    f = 1.0 if is_real(src) else k
     return np.asarray(v, float) * f if isinstance(v, (list, tuple)) else float(v) * f
 
 
@@ -121,7 +138,7 @@ def _src_label(src):
 
 
 def L(e, key, k, default=None):
-    """legacy helper: length value of a yaml entry, scaled unless it is a measured value."""
+    """legacy helper: length value of a yaml entry, scaled unless it is a measured / photo value."""
     v, src = resolve(e.get(key, default), entry_source(e))
     return _scaled(v, src, k)
 
@@ -296,7 +313,8 @@ class Ctx:
 
     def radius(self, e, s, extra=0.0, fid=None, fb=None, fallback_r=None):
         """radial position of an entry's reference point: `r` (absolute) or r_tube(s) + `standoff` + extra.
-        Order: own measured r, own measured standoff, shared measured standoff, then r / standoff by source.
+        Order: own measured r, own measured standoff, shared measured standoff, own photo r, own photo standoff,
+        then r / standoff by source.
         fallback_r: (r, src) used before own video/assumed values (e.g. a post on its rod's line)."""
         fid = fid or e.get('id'); fb = fb or entry_source(e)
         r_v, r_s = resolve(e.get('r'), fb)
@@ -308,6 +326,10 @@ class Ctx:
         g, gid = self.shared_measured(fid, 'standoff')
         if g is not None:
             self._log(fid, 'standoff', f'measured (shared {gid})'); return self.rtube(s) + g + extra
+        if r_s == 'photo':
+            self._log(fid, 'r', 'photo'); return float(r_v)
+        if o_s == 'photo':
+            self._log(fid, 'standoff', 'photo'); return self.rtube(s) + float(o_v) + extra
         if fallback_r is not None:
             self._log(fid, 'r', fallback_r[1]); return fallback_r[0]
         for src in ('video', 'assumed'):
@@ -332,7 +354,7 @@ class Ctx:
                 continue
             r = station_radius(c)
             if r is not None:
-                s_c = float(resolve(c['s'], 'measured')[0])
+                s_c = float(resolve(c['s'], 'measured')[0])      # station s: real mm
                 if not S[0] <= s_c <= S[-1]:
                     # a station outside the scaled body would extend the tube past its measured length
                     # (st_socket was written at the video-scale s 495 while the body ends at 486)
@@ -358,17 +380,17 @@ class Ctx:
         """R1/R2: (theta, r_axis, src) of the rod's video line at s; r from the rod standoff when measured."""
         ln, src = resolve(rod.get('line'), entry_source(rod)); src = _src_label(src)
         (s0, t0, r0), (s1, t1, r1) = ln
-        k = 1.0 if src == 'measured' else self.k
+        k = 1.0 if is_real(src) else self.k
         p0, p1 = pt(s0 * k, t0, r0 * k), pt(s1 * k, t1, r1 * k)
         u = 0.0 if abs(p1[0] - p0[0]) < 1e-9 else (s - p0[0]) / (p1[0] - p0[0])
         q = p0 + (p1 - p0) * u
         _, th, r = to_str(q)
         d = self.length(rod, 'd')
         o_v, o_s = resolve(rod.get('standoff'), entry_source(rod))
-        if o_s != 'measured':
-            o_v, gid = self.shared_measured(rod['id'], 'standoff')
+        if not is_real(o_s):
+            o_v, gid = self.shared_measured(rod['id'], 'standoff'); o_s = 'measured'
         if o_v is not None:
-            return th, self.rtube(s) + float(o_v) - d / 2, 'measured (rod standoff)'
+            return th, self.rtube(s) + float(o_v) - d / 2, f'{o_s} (rod standoff)'
         return th, r, src
 
     def post(self, pid):
@@ -380,7 +402,7 @@ class Ctx:
         ball = 1.5 * d if ball is None else ball
         th_own, th_src = resolve(p.get('theta'), entry_source(p))
         line = self.rod_line(rod, s) if rod is not None and rod.get('line') is not None else None
-        if th_own is not None and (th_src == 'measured' or line is None):
+        if th_own is not None and (is_real(th_src) or line is None):
             th = float(th_own); self._log(pid, 'theta', th_src)
         elif line is not None:
             th = line[0]; self._log(pid, 'theta', f'{_src_label(line[2])} (rod line)')
@@ -401,7 +423,7 @@ class Ctx:
         e = self.feat[fid]
         t = e['type']
         if t in ('disc', 'box', 'ring'):
-            s = self.length(e, 's'); th = self.angle(e, 'theta')
+            s = self.box_s(e) if t == 'box' else self.length(e, 's'); th = self.angle(e, 'theta')
             return s, th, self._radial_of(e, s)
         if t == 'rod' and e.get('between'):
             a, b = (self.post(x)['axis'] for x in e['between'])
@@ -412,10 +434,29 @@ class Ctx:
         t = e['type']
         if t == 'box' and not (e.get('outline') or e.get('outline_file')):
             sz = self.length(e, 'size')
+            tr = self._box_top_r(e)
+            if tr is not None:
+                return tr - sz[2] / 2
             return self.radius(e, s, extra=-sz[2] / 2)
         if t == 'ring':
             return self.radius(e, s, extra=-self.length(e, 'd') / 2)
         return self.radius(e, s)
+
+    def _best(self, e, keys):
+        fb = entry_source(e)
+        return min((rank(resolve(e.get(k2), fb)[1]) for k2 in keys if e.get(k2) is not None), default=len(SRC) + 1)
+
+    def box_s(self, e):
+        """centre s of a box: `s`, or s_low + size[0]/2 when s_low ranks at least as high as s."""
+        if e.get('s_low') is not None and self._best(e, ['s_low']) <= self._best(e, ['s']):
+            return self.length(e, 's_low') + self.length(e, 'size')[0] / 2
+        return self.length(e, 's')
+
+    def _box_top_r(self, e):
+        """r of a box's outer face from `top_r` when it ranks at least as high as r / standoff, else None."""
+        if e.get('top_r') is not None and self._best(e, ['top_r']) <= self._best(e, ['r', 'standoff']):
+            return self.length(e, 'top_r')
+        return None
 
     def point(self, spec, fid, key, fb, d=0.0):
         """arm point spec -> tube-frame point. {ref: id, ds, dtheta, dr, r} or {s, theta, r | standoff}."""
@@ -435,10 +476,10 @@ class Ctx:
 def station_radius(c):
     """measured tube radius of a circumference_at_s station: caliper OD (mean) if measured, else strip circumference."""
     v, s = resolve(c.get('od'), 'assumed')
-    if v is not None and s == 'measured':
+    if v is not None and is_real(s):
         return float(v) / 2
     v, s = resolve(c.get('circumference'), 'assumed')
-    if v is not None and s == 'measured':
+    if v is not None and is_real(s):
         return float(v) / (2 * math.pi)
     return None
 
@@ -470,13 +511,15 @@ def build_feature(e, ctx, rtube=None):
         else:
             out = {mat: cyl_between(c - n * h, c, d / 2)}
         z = h
-        if e.get('under'):    # brass cup under a pearl: list of [d, h] stacked below the disc
+        if e.get('under'):    # brass cup under a pearl: list of [d, h] stacked below the disc (or from the face)
             v, src = ctx.raw(e, 'under')
+            if e.get('under_from') == 'face':
+                z = 0.0
             parts = m3d.Manifold()
             for i, (du, hu) in enumerate(v):
-                f = 1.0 if (src[i] if isinstance(src, list) else src) == 'measured' else k
+                f = 1.0 if is_real(src[i] if isinstance(src, list) else src) else k
                 du, hu = du * f, hu * f
-                parts += cyl_between(c - n * (z + hu), c - n * (z - 0.2), du / 2); z += hu   # 0.2 overlap: one solid
+                parts += cyl_between(c - n * (z + hu), c - n * max(z - 0.2, 0.1), du / 2); z += hu   # 0.2 overlap: one solid (0.1 below the face at most)
             out['brass'] = out.get('brass', m3d.Manifold()) + parts
         if e.get('stem'):     # chimney / arm down to the tube surface, along -normal
             sd = ctx.length(e['stem'], 'd', fid=fid, fb=entry_source(e), lab='stem.d') if isinstance(e['stem'], dict) else 0.7 * d
@@ -492,7 +535,7 @@ def build_feature(e, ctx, rtube=None):
         ends = ctx.length(e, 'ends')
         if ends is None:
             ln, src = resolve(e.get('line'), entry_source(e)); src = _src_label(src)
-            ends = [ln[0][0] * (1 if src == 'measured' else k), ln[1][0] * (1 if src == 'measured' else k)]
+            ends = [ln[0][0] * (1 if is_real(src) else k), ln[1][0] * (1 if is_real(src) else k)]
         if abs(u[0]) > 1e-3:
             p0 = A + u * ((ends[0] - A[0]) / u[0]); p1 = A + u * ((ends[1] - A[0]) / u[0])
         else:
@@ -518,7 +561,7 @@ def build_feature(e, ctx, rtube=None):
             if ps == 'auto':
                 ps = [sa + 3, sb - 3] + ([0.5 * (sa + sb)] if abs(sb - sa) > 120 else [])
             else:
-                ps = [v * (1.0 if e.get('confidence') == 'measured' else k) for v in ps]
+                ps = [v * (1.0 if entry_source(e) in REAL else k) for v in ps]
             pd = L(e, 'post_d', k, 3.5)
             for sp in ps:
                 u = 0.0 if abs(sb - sa) < 1e-6 else (sp - sa) / (sb - sa)
@@ -551,7 +594,7 @@ def build_feature(e, ctx, rtube=None):
         ctx.res[fid] = dict(kind='post', anchor=(s, th, r), s=s, theta=th, d=d, standoff=r - ctx.rtube(s))
         return {mat: M}
     if t == 'box':           # centre (s, theta, r); size [along a, along b, along n]; rot about n (deg)
-        s = ctx.length(e, 's'); th = ctx.angle(e, 'theta'); sz = ctx.length(e, 'size')
+        s = ctx.box_s(e); th = ctx.angle(e, 'theta'); sz = ctx.length(e, 'size')
         n, a, b = frame_from(th, ctx.angle(e, 'tilt', 0.0), ctx.angle(e, 'tilt_s', 0.0))
         r = ctx._radial_of(e, s)
         if load_outline(e):  # outline: (s, theta, r) is the point of the OUTER face where the outline's (0, 0) is
@@ -631,13 +674,12 @@ def tube_to_global(P, k):
 
 
 def source_summary(ctx):
-    """-> ({id: {field: source}}, {id: 'measured n / video n / assumed n'})"""
+    """-> ({id: {field: source}}, {id: 'measured n / photo n / video n / assumed n'})"""
     summ = {}
     for fid, d in ctx.log.items():
         c = {}
         for s in d.values():
-            key = 'measured' if str(s).startswith('measured') else 'video' if str(s).startswith('video') else \
-                'mixed' if str(s).startswith('mixed') else 'assumed'
+            key = next((k2 for k2 in SRC[:-1] + ('mixed',) if str(s).startswith(k2)), 'assumed')
             c[key] = c.get(key, 0) + 1
         summ[fid] = ', '.join(f'{k2} {v}' for k2, v in sorted(c.items()))
     return ctx.log, summ
@@ -663,11 +705,20 @@ def build(P, active=None, out_dir=SCAN):
 
 
 # ------------------------------------------------------------------------------------- validation
+def ref_parts(P):
+    """-> (ctx, {material: Manifold}, f): the model built at the active scale (real mm, measured / photo values as
+    they are), then shrunk by f = 1/k to the reference (video px) scale the camera, masks and hull live in."""
+    k = scale_factor(P)[0]
+    ctx = Ctx(P, k)
+    f = 1.0 / k
+    return ctx, {m: M.scale([f, f, f]) for m, M in build_tube_frame(P, k, ctx).items()}, f
+
+
 def _obj_mesh(P):
     """reference-scale mesh in the calib OBJECT frame (tube frame + tube-axis offset) and per material."""
     from .primitives import Camera
     cam = Camera()
-    parts = build_tube_frame(P, 1.0)
+    _, parts, _ = ref_parts(P)
     allM = parts['brass'] + parts['pearl'] + parts['black']
     def obj(M):
         tm = to_trimesh(M); tm.vertices = tm.vertices + cam.ax; return tm
@@ -747,12 +798,11 @@ def validate(P, out=None):
 
 
 def outside_hull(P, res_mm=1.0):
-    """volume of the simple model (reference scale, global frame) outside emeo_hull.stl, and where."""
+    """volume of the simple model (shrunk to the reference scale, global frame) outside emeo_hull.stl, and where."""
     hull = trimesh.load(SCAN / 'emeo_hull.stl')
     H = m3d.Manifold(m3d.Mesh(vert_properties=np.asarray(hull.vertices, np.float32),
                               tri_verts=np.asarray(hull.faces, np.uint32)))
-    ctx = Ctx(P, 1.0)
-    parts = build_tube_frame(P, 1.0, ctx)
+    ctx, parts, f = ref_parts(P)
     allM = parts['brass'] + parts['pearl'] + parts['black']
     T = tube_to_global(P, 1.0)
     G = allM.transform(T[:3, :].tolist())
@@ -761,11 +811,11 @@ def outside_hull(P, res_mm=1.0):
                outside_frac=round(X.volume() / max(G.volume(), 1e-9), 4))
     per = []
     for fid, _, pm in iter_parts(P, ctx):
-        Mf = sum(pm.values(), m3d.Manifold())
+        Mf = sum(pm.values(), m3d.Manifold()).scale([f, f, f])
         v = (Mf.transform(T[:3, :].tolist()) - H).volume()
         if v > 5:
             per.append((fid, round(v, 1), round(v / max(Mf.volume(), 1e-9), 3)))
-    body = lathe(ctx.profile, 160).transform(T[:3, :].tolist())
+    body = lathe(ctx.profile, 160).scale([f, f, f]).transform(T[:3, :].tolist())
     vb = (body - H).volume()
     per.append(('body', round(vb, 1), round(vb / body.volume(), 4)))
     out['by_feature_mm3'] = sorted(per, key=lambda x: -x[1])
@@ -773,9 +823,10 @@ def outside_hull(P, res_mm=1.0):
 
 
 def components(P):
-    """connected components of the union (reference scale): -> (count, [feature ids not attached to the body])."""
-    ctx = Ctx(P, 1.0)
-    parts = build_tube_frame(P, 1.0, ctx)
+    """connected components of the union (active scale): -> (count, [feature ids not attached to the body])."""
+    k = scale_factor(P)[0]
+    ctx = Ctx(P, k)
+    parts = build_tube_frame(P, k, ctx)
     allM = parts['brass'] + parts['pearl'] + parts['black']
     n = len([c for c in allM.decompose() if c.volume() > 1.0])
     core = lathe(ctx.profile, 160)
@@ -878,7 +929,9 @@ def main():
     log, summ = source_summary(ctx)
     rep['sources'] = log; rep['source_summary'] = summ
     nmeas = sorted(f for f, d in log.items() if any(str(s).startswith('measured') for s in d.values()))
+    nphoto = sorted(f for f, d in log.items() if any('photo' in str(s) for s in d.values()))
     print(f'value sources: {len(log)} entries, {len(nmeas)} with measured values' + (f': {", ".join(nmeas)}' if nmeas else ''))
+    print(f'               {len(nphoto)} with photo values' + (f': {", ".join(nphoto)}' if nphoto else ''))
     if a.sources:
         for f, d in log.items():
             print(f'  {f:20s} {summ[f]:34s} ' + ' '.join(f'{k2}={v}' for k2, v in d.items()))
