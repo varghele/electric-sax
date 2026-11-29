@@ -52,16 +52,23 @@ def build_viewer(build_dir: Path, out_html: Path):
     for rid, part, m in reference_meshes():
         if part == 'emeo_mk1_simple':
             d = HERE / 'build' / 'emeo_scan'
-            # default: the simple-parts model built from emeo_model.yaml (owner + photo measurements, split by
-            # material). ESAX_EMEO=hybrid shows the video-reconstruction hybrid instead (one material, local only).
+            # ESAX_EMEO picks the EMEO shown (all in the global frame, split by material where available):
+            #   detailed (default when present): photo-measured model with keywork from the owner's licensed YAS-280
+            #       model (photomeasure/update/emeo_transplant_*.stl). Local only: the licence allows rendered images
+            #       of it (README gif/png) but never the mesh, so never commit or publicly share viewer.html with it.
+            #   simple: the primitive model built from emeo_model.yaml (owner + photo measurements).
+            #   hybrid: the video-reconstruction hybrid (one material).
+            want = os.environ.get('ESAX_EMEO', 'detailed')
             hy = d / 'emeo_hybrid.stl'
-            if os.environ.get('ESAX_EMEO') == 'hybrid' and hy.exists():
+            if want == 'hybrid' and hy.exists():
                 meshes['EMEO_B'] = _pack(trimesh.load(hy, force='mesh'))
                 continue
-            for key, name in (('EMEO_B', 'brass'), ('EMEO_P', 'pearl'), ('EMEO_K', 'black')):
-                f = d / f'emeo_simple_{name}.stl'
+            det = d / 'photomeasure' / 'update'
+            use_det = want == 'detailed' and (det / 'emeo_transplant_brass.stl').exists()
+            for key, name, target in (('EMEO_B', 'brass', 300000), ('EMEO_P', 'pearl', 40000), ('EMEO_K', 'black', 60000)):
+                f = det / f'emeo_transplant_{name}.stl' if use_det else d / f'emeo_simple_{name}.stl'
                 if f.exists():
-                    meshes[key] = _pack(trimesh.load(f))
+                    meshes[key] = _pack(trimesh.load(f), target if use_det else None)
         else:
             meshes['EMEO_H'] = _pack(m, 30000)
     # LED ring glow just in front of the cover skin
