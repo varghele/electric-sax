@@ -3,7 +3,7 @@
 Meshes are decimated and embedded as base64 so the page works offline / as a published artifact.
 """
 from pathlib import Path
-import base64, json
+import base64, json, os
 import numpy as np, trimesh
 from .geom import PTS, TAN, DIST, P, frame, idx_at_y_leg, profile, face_point
 
@@ -52,8 +52,10 @@ def build_viewer(build_dir: Path, out_html: Path):
     for rid, part, m in reference_meshes():
         if part == 'emeo_mk1_simple':
             d = HERE / 'build' / 'emeo_scan'
-            hy = d / 'emeo_hybrid.stl'   # measured lathe body + keywork from the video reconstruction (one material)
-            if hy.exists():
+            # default: the simple-parts model built from emeo_model.yaml (owner + photo measurements, split by
+            # material). ESAX_EMEO=hybrid shows the video-reconstruction hybrid instead (one material, local only).
+            hy = d / 'emeo_hybrid.stl'
+            if os.environ.get('ESAX_EMEO') == 'hybrid' and hy.exists():
                 meshes['EMEO_B'] = _pack(trimesh.load(hy, force='mesh'))
                 continue
             for key, name in (('EMEO_B', 'brass'), ('EMEO_P', 'pearl'), ('EMEO_K', 'black')):

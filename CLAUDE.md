@@ -38,7 +38,7 @@ python build.py --only F_hole_gauge
 python build.py --gif           # + docs/img/exploded.gif/.png via headless Chromium (~1.5 min)
 ```
 
-`docs/img/exploded.gif` and `.png` are the README images and *are* committed (unlike `cad/build/`). Rerun `--gif` after a geometry change that alters how the assembly looks. `viewer/template.html` exposes `window.esaxViewer` for this – keep it in sync if you change the viewer. The images show the video-reconstructed EMEO hull when `cad/build/emeo_scan/emeo_hull.stl` exists (run `cad/tools/emeo_from_video` first), otherwise the brass stand-in – render with the hull so the committed images stay consistent.
+`docs/img/exploded.gif` and `.png` are the README images and *are* committed (unlike `cad/build/`). Rerun `--gif` after a geometry change that alters how the assembly looks. `viewer/template.html` exposes `window.esaxViewer` for this – keep it in sync if you change the viewer. The images show the simple-parts EMEO built from `cad/components/emeo_model.yaml` (owner + photo measurements; `python -m tools.emeo_from_video.emeo_model` writes `cad/build/emeo_scan/emeo_simple_*.stl`), otherwise the brass stand-in – build it first so the committed images stay consistent. `ESAX_EMEO=hybrid` swaps in the local video-reconstruction hybrid for the viewer only; never commit images of it or of anything derived from the YAS-280 model.
 
 Baseline volumes (cm³) after the 17 Nov 2026 import – a change elsewhere shouldn't move these unexpectedly:
 A 165.3 · B 123.3 · C 159.1 · D 58.2 · E 14.9 · F 16.4 · H 35.5

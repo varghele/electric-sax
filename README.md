@@ -7,7 +7,7 @@ A 3D-printed hexagonal bell for the **EMEO MK1** digital saxophone that turns it
 - One 2S2P 18650 pack, one USB-C charge port, three switched rails (MIDI / Pi / LED).
 - V2: a 5" round display in the bell mouth (the pocket is already in the V1 print).
 
-<p align="center"><img src="docs/img/exploded.gif" width="420" alt="V1 bell parts exploding apart and back together around the EMEO (video-reconstructed envelope) and S-bow: collar + U-bend, leg with controls, flare, cover plate, TX02 cradle"></p>
+<p align="center"><img src="docs/img/exploded.gif" width="420" alt="V1 bell parts exploding apart and back together around the EMEO (model built from measurements of the owner's instrument) and S-bow: collar + U-bend, leg with controls, flare, cover plate, TX02 cradle"></p>
 
 ![design language: the S-bow's concave hexagon carried into the bell](docs/img/bell_concept.png)
 
