@@ -110,8 +110,8 @@ def _concept(browser, viewer_html, out_dir):
         page.evaluate('([p, t]) => esaxViewer.view(p, t)', [list(map(float, pos)), list(map(float, tgt))])
         tiles.append((title, _shot(page, CONCEPT_TILE).convert('RGB')))
     shot('collar + U-bend close-up', pos=[260, 60, 520], tgt=[-60, -40, 0])
-    shot('three-quarter view (player side)', fit_dir=d)
-    shot('into the bell (audience view)', pos=(pe + te * 700 + np.array([0, 0, -120])).tolist(), tgt=pe.tolist())
+    shot('three-quarter view (player\'s left)', fit_dir=d)
+    shot('into the bell (from the left front)', pos=(pe + te * 700 + np.array([0, 0, -120])).tolist(), tgt=pe.tolist())
     shot('side view (bend plane)', fit_dir=[0, 0, -1])
     page.close()
     W, H = CONCEPT_TILE; top = 90

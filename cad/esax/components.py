@@ -42,10 +42,20 @@ def proxy(spec):
     raise ValueError(f'unknown proxy kind {k}')
 
 
+def emeo_mount():
+    """4x4 that turns EMEO meshes (measurement frame) into their mounted position: layout.yaml emeo_mount.yaw_deg
+    about the global Y axis (the EMEO axis), so the thumb hook faces the player (+x), opposite the bell."""
+    yaw = float((load_layout().get('emeo_mount') or {}).get('yaw_deg', 0.0))
+    return trimesh.transformations.rotation_matrix(np.radians(yaw), [0, 1, 0])
+
+
 def _load_mesh(p):
-    """mesh proxy: path relative to cad/; None if the file isn't there (fresh clone, no video)."""
+    """mesh proxy (the EMEO references): path relative to cad/, turned by emeo_mount(); None if the file isn't there."""
     f = ROOT / p['path']
-    return trimesh.load(f, force='mesh') if f.exists() else None
+    if not f.exists():
+        return None
+    m = trimesh.load(f, force='mesh'); m.apply_transform(emeo_mount())
+    return m
 
 
 def reference_meshes():

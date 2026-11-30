@@ -2,8 +2,8 @@
 
 Ported 1:1 from the V1.3 design (Oct 2026). Every dimension is a parameter here or in geom.py.
 Frame and units: see geom.py (mm, Y along the EMEO, EMEO axis at x=0/z=0).
-Mounting positions on the pads are expressed as (phi, y, v): phi = face angle (90 = player side,
-270 = audience side), y = height on the straight leg, v = offset across the face.
+Mounting positions on the pads are expressed as (phi, y, v): phi = face angle (90 = +z face, the player's
+left; 270 = -z face, the player's right; the player stands on +x, the bell points away toward -x), y = height on the straight leg, v = offset across the face.
 """
 from pathlib import Path
 import numpy as np, trimesh, manifold3d as m3d
@@ -103,14 +103,14 @@ def build():
         for dy, dv in pts: hole(phi, y+dy, v+dv, 3.4)
         o, n, t, a = pad_pos(phi, y, v)
         cuts.append(box_along(o - n*(3.0+10), n, t, cb[1], cb[0], 20))         # room for nuts/body behind 3 mm panel
-    # +z pad : player-side controls (bottom to top)
+    # +z pad (player's left): controls (bottom to top)
     for v in (-15, 0, 15): hole(90, 28, v, HOLES['toggle'])                # MIDI | Pi | LED/Display
     o, n, t, a = pad_pos(90, 28, 0)                                        # one pocket behind the row: toggle body is
     cuts.append(box_along(o - n*(3.0+10), n, t, 16, 46, 20))               # 12.5 x 6.5 (diag 14.1) – round 13 mm pockets were too small
     hole(90, 52, 0, HOLES['button'], 24)                                    # Pi button (19 mm head)
     dcut(90, 82, 0, rot=True)                                               # headphones (Hicon HI-J35SEFD, D-size)
     slot(90, 110, 0, 3.8, 9.8, cb=(16, 12))                                 # USB-C charge port (board perpendicular behind)
-    # -z pad : audience side, MIDI socket + TX02 cradle
+    # -z pad (player's right): MIDI socket + TX02 cradle
     dcut(270, 32, 0, rot=False, cb=(30, 34))                                # MIDI socket (D-size)
     for y in (62, 108):   # heat-set inserts for cradle (internal boss so a 5.7 mm insert fits)
         o, n, t, a = pad_pos(270, y, 0)

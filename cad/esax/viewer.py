@@ -36,7 +36,7 @@ def build_viewer(build_dir: Path, out_html: Path):
     cov = load('D_cover_plate'); T = np.eye(4)
     T[:3, 0] = Ne; T[:3, 1] = Be; T[:3, 2] = -te; T[:3, 3] = pe + te * P['rim_plate']
     cov.apply_transform(T); meshes['D'] = _pack(cov)
-    # TX02 cradle on the audience pad
+    # TX02 cradle on the -z pad (player's right)
     cr = load('E_tx02_cradle'); T = np.eye(4)
     T[:3, 0] = [0, 1, 0]; T[:3, 1] = [1, 0, 0]; T[:3, 2] = [0, 0, -1]; T[:3, 3] = [-116, 85, -46]
     cr.apply_transform(T); meshes['E'] = _pack(cr)
@@ -48,7 +48,7 @@ def build_viewer(build_dir: Path, out_html: Path):
     # optional: EMEO envelope reconstructed from the promo video (tools/emeo_from_video), global frame
     # EMEO references (tools/emeo_from_video, global frame): the primitive look-alike (emeo_simple*.stl, split by
     # material) is shown as the EMEO; the conservative video hull stays available as a ghost toggle.
-    from .components import reference_meshes
+    from .components import reference_meshes, emeo_mount
     for rid, part, m in reference_meshes():
         if part == 'emeo_mk1_simple':
             d = HERE / 'build' / 'emeo_scan'
@@ -63,7 +63,7 @@ def build_viewer(build_dir: Path, out_html: Path):
             want = os.environ.get('ESAX_EMEO', 'own')
             hy = d / 'emeo_hybrid.stl'
             if want == 'hybrid' and hy.exists():
-                meshes['EMEO_B'] = _pack(trimesh.load(hy, force='mesh'))
+                meshes['EMEO_B'] = _pack(trimesh.load(hy, force='mesh').apply_transform(emeo_mount()))
                 continue
             srcs = {'own': (HERE / 'build' / 'emeo_detailed', 'emeo_own_{}.stl'),
                     'yas': (d / 'photomeasure' / 'update', 'emeo_transplant_{}.stl')}
@@ -72,7 +72,7 @@ def build_viewer(build_dir: Path, out_html: Path):
             for key, name, target in (('EMEO_B', 'brass', 300000), ('EMEO_P', 'pearl', 40000), ('EMEO_K', 'black', 60000)):
                 f = src_dir / pat.format(name) if detailed else d / f'emeo_simple_{name}.stl'
                 if f.exists():
-                    meshes[key] = _pack(trimesh.load(f), target if detailed else None)
+                    meshes[key] = _pack(trimesh.load(f).apply_transform(emeo_mount()), target if detailed else None)
         else:
             meshes['EMEO_H'] = _pack(m, 30000)
     # LED ring glow just in front of the cover skin

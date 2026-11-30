@@ -21,7 +21,7 @@ Full rationale: `docs/decisions.md`. Electrical design: `docs/architecture.md`. 
 
 - Units **mm**. Global frame = Nerd-Sniped's frame: **Y up along the EMEO**, EMEO axis at x=0, z=0, bend plane = XY, the bell sweeps toward −X.
 - `esax/geom.py`: centreline path (`PTS`, `TAN`, arc length `DIST`), cross-section profile (`profile(d)` → apothem, concavity, hex blend), sweep/loft helpers, manifold helpers (`box`, `cyl`, `placed`).
-- `esax/bell.py`: `build()` returns every printable part as a `manifold3d.Manifold`. Panel features are placed with `(phi, y, v)`: phi 90 = player side (+z), 270 = audience side (−z); y = height on the straight leg; v = offset across the face.
+- `esax/bell.py`: `build()` returns every printable part as a `manifold3d.Manifold`. Panel features are placed with `(phi, y, v)`: phi 90 = +z face (player's left), 270 = −z face (player's right). The player stands on +x (thumb-hook side), the bell points away toward −x; the EMEO meshes are turned into this position by `components/layout.yaml` `emeo_mount.yaw_deg` (`esax.components.emeo_mount()`); y = height on the straight leg; v = offset across the face.
 - `components/layout.yaml` mirrors the panel positions in `bell.py`. **When you move a hole in `bell.py`, move the entry in `layout.yaml` too**, then run `python build.py --fit`.
 - Keep parts watertight: check `report.json` (`status` must be `Error.NoError`, volumes plausible). Before claiming a geometry change works, rebuild and render or section it and look.
 - Max part size: 250 × 220 × 270 mm (CORE One).

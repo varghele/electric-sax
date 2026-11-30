@@ -1,7 +1,14 @@
 # Where each catalog part sits in the bell. Used by `python build.py --fit` to check clearances.
 #
+# Orientation: the player stands on +x (thumb-hook side, where the S-bow's mouthpiece points), the bell sweeps
+#   away from the player toward -x and its mouth faces the audience. +z is the player's left, -z the player's right.
+#
+# emeo_mount: how the EMEO sits in the clamp (the bottom ring is round, so the angle is free). yaw_deg turns the EMEO
+#   reference meshes (built in the measurement frame, components/emeo_model.yaml) about the global Y axis so that the
+#   thumb hook (theta 20) faces +x, directly opposite the bell (decision #19).
+#
 # panel: parts mounted through a face of part B. (phi, y, v) as in esax/bell.py:
-#   phi 90 = player side, 270 = audience side; y = height on the straight leg; v = offset across the face.
+#   phi 90 = +z face (player's left), 270 = -z face (player's right); y = height on the straight leg; v = offset across the face.
 #   rot: degrees the proxy body is turned about the panel normal.
 #   MUST match the cutouts in esax/bell.py – the fit check warns if a hole is missing.
 #
@@ -10,6 +17,8 @@
 #
 # internal: free-placed parts (electronics sled). pos = centre in the global frame (mm),
 #   x_axis / z_axis = where the proxy's own x and z axes point. Filled in once the sled is designed.
+
+emeo_mount: {yaw_deg: 55.0}
 
 panel:
   - {id: toggle_midi,    part: toggle_mts102,  phi: 90,  y: 28,  v: -15}
