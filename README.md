@@ -7,7 +7,7 @@ A 3D-printed hexagonal bell for the **EMEO MK1** digital saxophone that turns it
 - One 2S2P 18650 pack, one USB-C charge port, three switched rails (MIDI / Pi / LED).
 - V2: a 5" round display in the bell mouth (the pocket is already in the V1 print).
 
-<p align="center"><img src="docs/img/exploded.gif" width="420" alt="V1 bell parts exploding apart and back together around the EMEO (photo-measured model of the owner's instrument) and S-bow: collar + U-bend, leg with controls, flare, cover plate, TX02 cradle"></p>
+<p align="center"><img src="docs/img/exploded.gif" width="420" alt="V1 bell parts exploding apart and back together around the EMEO (our own detailed model of the owner's instrument, built from measurements and photos) and S-bow: collar + U-bend, leg with controls, flare, cover plate, TX02 cradle"></p>
 
 ![design language: the S-bow's concave hexagon carried into the bell](docs/img/bell_concept.png)
 
@@ -20,6 +20,7 @@ cad/                 parametric CAD (Python: trimesh + manifold3d)
   components/        catalog.yaml (dimensions of every bought part + confidence), layout.yaml (where they sit)
   vendor/            third-party / pre-existing meshes (Nerd-Sniped clamp, own S-bow)
   tools/emeo_from_video/  EMEO reference mesh from the emeo.music spin video (data stays in cad/build/)
+  tools/emeo_detailed/    detailed EMEO model built from scratch (python -m tools.emeo_detailed.build -> cad/build/emeo_detailed/)
   viewer/            three.js preview template
 firmware/led-ring/   XIAO RP2040 CircuitPython code for the logo LED ring
 pi/                  Zynthian setup, EEPROM/config snippets, INA219 battery monitor

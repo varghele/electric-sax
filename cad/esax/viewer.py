@@ -53,22 +53,26 @@ def build_viewer(build_dir: Path, out_html: Path):
         if part == 'emeo_mk1_simple':
             d = HERE / 'build' / 'emeo_scan'
             # ESAX_EMEO picks the EMEO shown (all in the global frame, split by material where available):
-            #   detailed (default when present): photo-measured model with keywork from the owner's licensed YAS-280
-            #       model (photomeasure/update/emeo_transplant_*.stl). Local only: the licence allows rendered images
-            #       of it (README gif/png) but never the mesh, so never commit or publicly share viewer.html with it.
+            #   own (default when built): our own detailed model, `python -m tools.emeo_detailed.build` ->
+            #       build/emeo_detailed/emeo_own_*.stl (no third-party geometry, publishable).
+            #   yas: photo-measured model with keywork from the owner's licensed YAS-280 model
+            #       (emeo_scan/photomeasure/update/emeo_transplant_*.stl). Local only: never commit or publicly share
+            #       a viewer.html or images built with it.
             #   simple: the primitive model built from emeo_model.yaml (owner + photo measurements).
             #   hybrid: the video-reconstruction hybrid (one material).
-            want = os.environ.get('ESAX_EMEO', 'detailed')
+            want = os.environ.get('ESAX_EMEO', 'own')
             hy = d / 'emeo_hybrid.stl'
             if want == 'hybrid' and hy.exists():
                 meshes['EMEO_B'] = _pack(trimesh.load(hy, force='mesh'))
                 continue
-            det = d / 'photomeasure' / 'update'
-            use_det = want == 'detailed' and (det / 'emeo_transplant_brass.stl').exists()
+            srcs = {'own': (HERE / 'build' / 'emeo_detailed', 'emeo_own_{}.stl'),
+                    'yas': (d / 'photomeasure' / 'update', 'emeo_transplant_{}.stl')}
+            src_dir, pat = srcs.get(want, (None, None))
+            detailed = src_dir is not None and (src_dir / pat.format('brass')).exists()
             for key, name, target in (('EMEO_B', 'brass', 300000), ('EMEO_P', 'pearl', 40000), ('EMEO_K', 'black', 60000)):
-                f = det / f'emeo_transplant_{name}.stl' if use_det else d / f'emeo_simple_{name}.stl'
+                f = src_dir / pat.format(name) if detailed else d / f'emeo_simple_{name}.stl'
                 if f.exists():
-                    meshes[key] = _pack(trimesh.load(f), target if use_det else None)
+                    meshes[key] = _pack(trimesh.load(f), target if detailed else None)
         else:
             meshes['EMEO_H'] = _pack(m, 30000)
     # LED ring glow just in front of the cover skin
