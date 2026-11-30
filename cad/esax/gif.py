@@ -3,6 +3,8 @@
     exploded.gif  – camera swings around the bell while the parts explode and come back together;
                     the camera is refitted to the parts every frame, so it pulls back as they separate
     exploded.png  – still of the fully exploded three-quarter view
+    bell_concept.png – assembled bell on the EMEO in four views (collar + bend close-up, three-quarter, into the
+                    bell from the audience, side), captioned
 
 Needs `pip install playwright pillow` and `python -m playwright install chromium`.
 The viewer loads three.js from a CDN, so this needs internet access.
@@ -86,5 +88,44 @@ def render_images(viewer_html: Path, out_dir: Path):
         _pose(page, 1.0, d)
         png_path = out_dir / 'exploded.png'
         _shot(page, STILL_SIZE).save(png_path, optimize=True)
+        concept_path = _concept(browser, viewer_html, out_dir)
         browser.close()
-    return gif_path, png_path
+    return gif_path, png_path, concept_path
+
+
+CONCEPT_TILE = (640, 760)
+
+
+def _concept(browser, viewer_html, out_dir):
+    """Four captioned views of the assembled bell on the EMEO -> bell_concept.png."""
+    from PIL import ImageDraw, ImageFont
+    from .geom import PTS, TAN
+    pe, te = PTS[-1], TAN[-1]
+    page, d = _open(browser, viewer_html, CONCEPT_TILE)
+    _pose(page, 0.0, d)
+    tiles = []
+    def shot(title, pos=None, tgt=None, fit_dir=None):
+        if fit_dir is not None:
+            pos, tgt = _fit(page.evaluate('esaxViewer.bounds()'), np.asarray(fit_dir, float))
+        page.evaluate('([p, t]) => esaxViewer.view(p, t)', [list(map(float, pos)), list(map(float, tgt))])
+        tiles.append((title, _shot(page, CONCEPT_TILE).convert('RGB')))
+    shot('collar + U-bend close-up', pos=[260, 60, 520], tgt=[-60, -40, 0])
+    shot('three-quarter view (player side)', fit_dir=d)
+    shot('into the bell (audience view)', pos=(pe + te * 700 + np.array([0, 0, -120])).tolist(), tgt=pe.tolist())
+    shot('side view (bend plane)', fit_dir=[0, 0, -1])
+    page.close()
+    W, H = CONCEPT_TILE; top = 90
+    sheet = Image.new('RGB', (W * len(tiles), H + top), (27, 31, 37))
+    dr = ImageDraw.Draw(sheet)
+    def font(sz):
+        for f in ('DejaVuSans.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'):
+            try: return ImageFont.truetype(f, sz)
+            except OSError: pass
+        return ImageFont.load_default()
+    dr.text((24, 18), 'EMEO hex bell V1 – S-bow design language: concave hex faces, sharp edges', fill=(232, 234, 236), font=font(30))
+    for k, (title, im) in enumerate(tiles):
+        sheet.paste(im, (k * W, top))
+        dr.text((k * W + 24, top - 30), title, fill=(170, 178, 186), font=font(21))
+    path = out_dir / 'bell_concept.png'
+    sheet.save(path, optimize=True)
+    return path

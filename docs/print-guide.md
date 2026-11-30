@@ -29,6 +29,10 @@ Printer: Prusa CORE One (250 × 220 × 270 mm), every part fits. Material: **ASA
 - TX02 cradle: 2× insert (in B) + 2× M3 × 10 countersunk
 - MIDI socket, headphone jack: 2× M3 × 10 + nuts each
 
-## Weight
+## Weight and strength (check 30 Nov 2026)
 
-Shell ≈ 450 g in ASA at 2.2 mm walls. Electronics ≈ 400 g. With the EMEO (1.7 kg) ≈ 2.5 kg – about an alto sax. If it's too heavy, drop `wall` in `cad/esax/geom.py` to 1.8.
+Printed parts from the CAD volumes at solid ASA (1.07 g/cm³; 2.2 mm walls print solid): A 177 g, B 132 g, C 170 g, D 62 g, E 16 g, G 16 g = **≈ 570 g**. With electronics (≈ 340 g, assumed, sled not designed) and hardware the bell is **≈ 1.0 kg**, centre of mass ≈ 100 mm beside the EMEO axis. With the EMEO (1.7 kg) ≈ 2.7 kg. If it's too heavy, drop `wall` in `cad/esax/geom.py` to 1.8.
+
+- **Shell:** the weakest section (collar end) has S ≈ 10 000 mm³. The bell's weight gives ≈ 1 N·m at the collar, ≈ 3 N·m with 3 g of jolts on stage: about 0.3 MPa in the wall, against ≈ 20 MPa for ASA across layers. The shell and the A–B / B–C joints (3× M3 each, ≈ 20 N per screw at 3 g) are far from their limits; only a drop onto a rim corner is a real risk.
+- **Attachment to the EMEO is the weak link:** the whole moment and any twist about the EMEO axis go through the clamp on the 14 mm tall bottom ring. Nerd-Sniped's socket bore is Ø57.0, the owner's caliper gives the ring as Ø54.85 (st_ring, measured): about 1 mm of play all round, so the clamp only grips along two lines and the bell can rock and turn. Before printing A, check with H + G; likely fixes are a bore matched to Ø54.85 + 0.25 or a 1 mm TPU liner, and a second support at the thumb hook (s ≈ 138) that takes the moment and the twist.
+- **Print A with the collar axis vertical** so the clamp's hoop forces run along the layers, not across them.
